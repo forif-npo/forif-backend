@@ -140,6 +140,8 @@ docker exec forif-mysql mysql -uroot -p"$MYSQL_ROOT_PASSWORD" forif -e \
 
 **`tb_user_apply.primary_study` · `secondary_study` 에 FK 가 있습니다.** 존재하지 않는 스터디를 가리킬 수 없습니다.
 
+**면접 답변의 작성자가 `NULL` 일 수 있습니다** (V16). `tb_staff_interview_answer` 와 `tb_staff_interview_extra_answer` 의 `interviewer_user_id` 는 V16 이전 답변과 탈퇴한 면접관의 답변에서 비어 있고, 이 답변은 화면에 나오지 않습니다. `tb_staff_interview_extra_question.answer` 는 이전 JAR 롤백을 위해 남긴 컬럼이며 현재 코드는 쓰지 않습니다.
+
 **`tb_mentor_study` 는 레거시입니다.** 현재 코드는 쓰지 않고 과거 데이터만 남아 있습니다.
 
 ## 후속 과제

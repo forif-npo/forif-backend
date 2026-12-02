@@ -7,8 +7,9 @@ import lombok.NoArgsConstructor;
 import org.forif_backend.common.BaseTimeEntity;
 import org.forif_backend.common.exception.ErrorCode;
 import org.forif_backend.common.exception.ForifException;
+import org.forif_backend.domain.user.User;
 
-/** 면접자 한 명에게만 묻는 기타 질문과 답변. */
+/** 면접자 한 명에게만 묻는 기타 질문. 질문은 면접관이 함께 보고 답변은 각자 적는다. */
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -29,29 +30,33 @@ public class StaffInterviewExtraQuestion extends BaseTimeEntity {
     @Column(nullable = false, length = MAX_CONTENT_LENGTH)
     private String content;
 
-    @Column(columnDefinition = "TEXT")
-    private String answer;
+    /** 만든 사람을 모르는 기존 질문과 탈퇴한 면접관의 질문은 null이다. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_user_id")
+    private User createdBy;
 
     @Column(name = "display_order", nullable = false)
     private int displayOrder;
 
-    private StaffInterviewExtraQuestion(StaffApplication application, String content, int displayOrder) {
+    private StaffInterviewExtraQuestion(StaffApplication application, User createdBy, String content,
+                                        int displayOrder) {
         this.application = application;
+        this.createdBy = createdBy;
         this.content = content;
         this.displayOrder = displayOrder;
     }
 
-    public static StaffInterviewExtraQuestion create(StaffApplication application, String content, int displayOrder) {
-        return new StaffInterviewExtraQuestion(application, normalize(content), displayOrder);
+    public static StaffInterviewExtraQuestion create(StaffApplication application, User createdBy, String content,
+                                                     int displayOrder) {
+        return new StaffInterviewExtraQuestion(application, createdBy, normalize(content), displayOrder);
     }
 
     public void updateContent(String content) {
         this.content = normalize(content);
     }
 
-    /** 빈 답변은 아직 적지 않은 것으로 본다. */
-    public void updateAnswer(String answer) {
-        this.answer = answer == null || answer.isBlank() ? null : answer;
+    public boolean isCreatedBy(Long userId) {
+        return this.createdBy != null && this.createdBy.getId().equals(userId);
     }
 
     private static String normalize(String content) {

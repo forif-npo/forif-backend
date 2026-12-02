@@ -14,6 +14,7 @@ public class StaffInterviewRecordRepositoryImpl implements StaffInterviewRecordR
     private final StaffInterviewRecordJpaRepository recordJpaRepository;
     private final StaffInterviewAnswerJpaRepository answerJpaRepository;
     private final StaffInterviewExtraQuestionJpaRepository extraQuestionJpaRepository;
+    private final StaffInterviewExtraAnswerJpaRepository extraAnswerJpaRepository;
 
     @Override
     public List<StaffInterviewRecord> findRecordsByRecruitmentId(Integer recruitmentId) {
@@ -31,13 +32,18 @@ public class StaffInterviewRecordRepositoryImpl implements StaffInterviewRecordR
     }
 
     @Override
-    public List<StaffInterviewAnswer> findAnswersByApplicationId(Integer applicationId) {
-        return answerJpaRepository.findAllByApplicationId(applicationId);
+    public List<StaffInterviewAnswer> findAnswersWithInterviewer(Integer applicationId) {
+        return answerJpaRepository.findAllWithInterviewer(applicationId);
     }
 
     @Override
-    public Optional<StaffInterviewAnswer> findAnswer(Integer applicationId, Integer questionId) {
-        return answerJpaRepository.findOne(applicationId, questionId);
+    public List<StaffInterviewAnswer> findAnswersByInterviewer(Integer applicationId, Long interviewerId) {
+        return answerJpaRepository.findAllByInterviewer(applicationId, interviewerId);
+    }
+
+    @Override
+    public Optional<StaffInterviewAnswer> findAnswer(Integer applicationId, Integer questionId, Long interviewerId) {
+        return answerJpaRepository.findOne(applicationId, questionId, interviewerId);
     }
 
     @Override
@@ -73,6 +79,36 @@ public class StaffInterviewRecordRepositoryImpl implements StaffInterviewRecordR
     @Override
     public void deleteExtraQuestion(StaffInterviewExtraQuestion extraQuestion) {
         extraQuestionJpaRepository.delete(extraQuestion);
+    }
+
+    @Override
+    public List<StaffInterviewExtraAnswer> findExtraAnswersWithInterviewer(Integer applicationId) {
+        return extraAnswerJpaRepository.findAllWithInterviewer(applicationId);
+    }
+
+    @Override
+    public List<StaffInterviewExtraAnswer> findExtraAnswersByInterviewer(Integer applicationId, Long interviewerId) {
+        return extraAnswerJpaRepository.findAllByInterviewer(applicationId, interviewerId);
+    }
+
+    @Override
+    public Optional<StaffInterviewExtraAnswer> findExtraAnswer(Integer extraQuestionId, Long interviewerId) {
+        return extraAnswerJpaRepository.findOne(extraQuestionId, interviewerId);
+    }
+
+    @Override
+    public boolean existsExtraAnswerByOthers(Integer extraQuestionId, Long interviewerId) {
+        return extraAnswerJpaRepository.existsByOthers(extraQuestionId, interviewerId);
+    }
+
+    @Override
+    public StaffInterviewExtraAnswer saveExtraAnswer(StaffInterviewExtraAnswer answer) {
+        return extraAnswerJpaRepository.save(answer);
+    }
+
+    @Override
+    public void deleteExtraAnswer(StaffInterviewExtraAnswer answer) {
+        extraAnswerJpaRepository.delete(answer);
     }
 
     @Override
