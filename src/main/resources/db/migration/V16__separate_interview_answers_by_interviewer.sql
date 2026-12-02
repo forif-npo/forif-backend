@@ -42,9 +42,3 @@ INSERT INTO tb_staff_interview_extra_answer
 SELECT interview_extra_question_id, NULL, answer, created_at, updated_at
 FROM tb_staff_interview_extra_question
 WHERE answer IS NOT NULL AND TRIM(answer) <> '';
-
--- 열람 권한은 일 단위로 운영한다. 화면이 23:59:00으로 저장하던 값을 그날 끝으로 맞춘다.
-UPDATE tb_staff_recruitment_reviewer
-SET expires_at = TIMESTAMP(DATE(expires_at), '23:59:59')
--- datetime(6)이라 '23:59:00' 문자열과는 같다고 비교되지 않는다.
-WHERE HOUR(expires_at) = 23 AND MINUTE(expires_at) = 59 AND SECOND(expires_at) = 0;
