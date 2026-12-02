@@ -147,11 +147,11 @@ class StaffReviewerServiceTest {
     }
 
     @Test
-    void 만료_시각이_과거면_부여할_수_없다() {
+    void 만료일이_지났으면_부여할_수_없다() {
         givenRecruitment();
 
         assertThatThrownBy(() -> staffReviewerService.grant(
-                RECRUITMENT_ID, PRESIDENT_ID, REVIEWER_ID, LocalDateTime.now().minusMinutes(1)))
+                RECRUITMENT_ID, PRESIDENT_ID, REVIEWER_ID, LocalDateTime.now().minusDays(1)))
                 .isInstanceOf(ForifException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
     }
@@ -277,7 +277,8 @@ class StaffReviewerServiceTest {
         LocalDateTime requested = LocalDateTime.now().plusDays(7).withHour(10);
         StaffReviewerInfo info = staffReviewerService.grant(RECRUITMENT_ID, PRESIDENT_ID, REVIEWER_ID, requested);
 
-        assertThat(info.expiresAt()).isEqualTo(requested);
+        // 어떤 시각으로 요청해도 만료일의 끝까지 유효하다.
+        assertThat(info.expiresAt()).isEqualTo(requested.toLocalDate().atTime(23, 59, 59));
         assertThat(info.userId()).isEqualTo(REVIEWER_ID);
         assertThat(info.userName()).isEqualTo("김운영");
         assertThat(info.status()).isEqualTo(StaffReviewerStatus.ACTIVE);
