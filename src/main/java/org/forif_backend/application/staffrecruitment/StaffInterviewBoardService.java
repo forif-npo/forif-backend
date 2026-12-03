@@ -1,6 +1,7 @@
 package org.forif_backend.application.staffrecruitment;
 
 import lombok.RequiredArgsConstructor;
+import org.forif_backend.application.staff.StaffAccountService;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewBoardDetail;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewBoardDetail.Card;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewScheduleDetail.Slot;
@@ -9,9 +10,12 @@ import org.forif_backend.application.staffrecruitment.dto.StaffInterviewSheetDet
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewSheetDetail.ExtraQuestion;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewSheetDetail.PassedDepartment;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewSheetDetail.QuestionAnswer;
+import org.forif_backend.application.staffrecruitment.dto.StaffInterviewerRecordDetail;
 import org.forif_backend.common.exception.ErrorCode;
 import org.forif_backend.common.exception.ForifException;
 import org.forif_backend.domain.staffrecruitment.*;
+import org.forif_backend.domain.user.User;
+import org.forif_backend.domain.user.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,8 +26,9 @@ import java.util.stream.Collectors;
 /**
  * 면접 관리 보드와 면접 기록.
  *
- * 회장단이 지원자 카드를 면접 전 → 면접 완료 → 합격·불합격으로 옮기고,
- * 면접 중에 공통·부서 질문의 답변과 면접자별 기타 질문을 적는다.
+ * 회장단이 지원자 카드를 면접 전 → 면접 완료 → 합격·불합격으로 옮긴다.
+ * 면접관(회장단과 유효한 열람자)은 같은 질문을 보고 답변은 각자 하나씩 적으며 본인 답변만 본다.
+ * 면접관별 답변 비교는 회장단만 한다. 누가 부를 수 있는지는 컨트롤러가 검사한다.
  * 보드는 끌어 옮기는 화면이라 상태 사이의 이동을 막지 않는다.
  * 기록을 바꾸는 작업은 모집이 마감된 회차에서만 한다.
  */
@@ -37,6 +42,8 @@ public class StaffInterviewBoardService {
     private final StaffInterviewScheduleRepository staffInterviewScheduleRepository;
     private final StaffInterviewQuestionRepository staffInterviewQuestionRepository;
     private final StaffInterviewRecordRepository staffInterviewRecordRepository;
+    private final UserRepository userRepository;
+    private final StaffAccountService staffAccountService;
 
     @Transactional(readOnly = true)
     public StaffInterviewBoardDetail getBoard(Integer recruitmentId) {
@@ -88,10 +95,42 @@ public class StaffInterviewBoardService {
     }
 
     @Transactional(readOnly = true)
-    public StaffInterviewSheetDetail getSheet(Integer recruitmentId, Integer applicationId) {
+    public StaffInterviewSheetDetail getSheet(Long userId, Integer recruitmentId, Integer applicationId) {
         requireRecruitment(recruitmentId);
         StaffApplication application = requireApplication(recruitmentId, applicationId);
-        return sheet(recruitmentId, application);
+        return sheet(userId, recruitmentId, application);
+    }
+
+    /** 지원자 한 명에 대한 면접관별 답변. 작성자를 모르는 기존 답변은 담지 않는다. */
+    @Transactional(readOnly = true)
+    public List<StaffInterviewerRecordDetail> getInterviewerRecords(Integer recruitmentId, Integer applicationId) {
+        requireRecruitment(recruitmentId);
+        requireApplication(recruitmentId, applicationId);
+        Map<Long, List<StaffInterviewAnswer>> answers = staffInterviewRecordRepository
+                .findAnswersWithInterviewer(applicationId).stream()
+                .collect(Collectors.groupingBy(answer -> answer.getInterviewer().getId()));
+        Map<Long, List<StaffInterviewExtraAnswer>> extras = staffInterviewRecordRepository
+                .findExtraAnswersWithInterviewer(applicationId).stream()
+                .collect(Collectors.groupingBy(answer -> answer.getInterviewer().getId()));
+        Map<Long, User> interviewers = new HashMap<>();
+        answers.forEach((id, items) -> interviewers.put(id, items.get(0).getInterviewer()));
+        extras.forEach((id, items) -> interviewers.put(id, items.get(0).getInterviewer()));
+
+        return interviewers.values().stream()
+                .sorted(Comparator.comparing(User::getUserName, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(User::getId))
+                .map(user -> new StaffInterviewerRecordDetail(
+                        user.getId(),
+                        user.getUserName(),
+                        answers.getOrDefault(user.getId(), List.of()).stream()
+                                .map(answer -> new StaffInterviewerRecordDetail.Answer(
+                                        answer.getQuestion().getId(), answer.getAnswer()))
+                                .toList(),
+                        extras.getOrDefault(user.getId(), List.of()).stream()
+                                .map(answer -> new StaffInterviewerRecordDetail.ExtraAnswer(
+                                        answer.getExtraQuestion().getId(), answer.getAnswer()))
+                                .toList()))
+                .toList();
     }
 
     /**
@@ -99,7 +138,7 @@ public class StaffInterviewBoardService {
      * 지망이 하나뿐이면 부서를 생략해도 그 부서로 배정한다.
      */
     @Transactional
-    public StaffInterviewSheetDetail changeStatus(Integer recruitmentId, Integer applicationId,
+    public StaffInterviewSheetDetail changeStatus(Long userId, Integer recruitmentId, Integer applicationId,
                                                   StaffInterviewStatus status, Integer passedDepartmentId) {
         StaffRecruitment recruitment = requireRecruitmentForUpdate(recruitmentId);
         if (recruitment.getStatus() != StaffRecruitmentStatus.CLOSED) {
@@ -121,15 +160,15 @@ public class StaffInterviewBoardService {
                         () -> staffInterviewRecordRepository.saveRecord(
                                 StaffInterviewRecord.create(application, status, passedDepartment)));
         staffInterviewRecordRepository.flush();
-        return sheet(recruitmentId, application);
+        return sheet(userId, recruitmentId, application);
     }
 
     /**
-     * 공통·부서 질문의 답변을 적는다. 빈 답변을 보내면 지운다.
+     * 공통·부서 질문에 본인 답변을 적는다. 빈 답변을 보내면 본인 답변만 지운다.
      * 그 지원자의 1·2지망이 아닌 부서 질문에는 적을 수 없다.
      */
     @Transactional
-    public StaffInterviewSheetDetail saveAnswer(Integer recruitmentId, Integer applicationId,
+    public StaffInterviewSheetDetail saveAnswer(Long userId, Integer recruitmentId, Integer applicationId,
                                                 Integer questionId, String answer) {
         requireClosed(recruitmentId);
         StaffApplication application = requireApplication(recruitmentId, applicationId);
@@ -140,21 +179,23 @@ public class StaffInterviewBoardService {
             throw new ForifException(ErrorCode.INVALID_INPUT);
         }
 
-        Optional<StaffInterviewAnswer> current = staffInterviewRecordRepository.findAnswer(applicationId, questionId);
+        Optional<StaffInterviewAnswer> current =
+                staffInterviewRecordRepository.findAnswer(applicationId, questionId, userId);
         if (answer == null || answer.isBlank()) {
             current.ifPresent(staffInterviewRecordRepository::deleteAnswer);
         } else {
             current.ifPresentOrElse(
                     saved -> saved.updateAnswer(answer),
                     () -> staffInterviewRecordRepository.saveAnswer(
-                            StaffInterviewAnswer.create(application, question, answer)));
+                            StaffInterviewAnswer.create(application, question, requireUser(userId), answer)));
         }
         staffInterviewRecordRepository.flush();
-        return sheet(recruitmentId, application);
+        return sheet(userId, recruitmentId, application);
     }
 
     @Transactional
-    public StaffInterviewSheetDetail addExtraQuestion(Integer recruitmentId, Integer applicationId, String content) {
+    public StaffInterviewSheetDetail addExtraQuestion(Long userId, Integer recruitmentId, Integer applicationId,
+                                                      String content) {
         requireClosed(recruitmentId);
         StaffApplication application = requireApplication(recruitmentId, applicationId);
         int nextOrder = staffInterviewRecordRepository.findExtraQuestionsByApplicationId(applicationId).stream()
@@ -162,41 +203,63 @@ public class StaffInterviewBoardService {
                 .max()
                 .orElse(0) + 1;
         staffInterviewRecordRepository.saveExtraQuestion(
-                StaffInterviewExtraQuestion.create(application, content, nextOrder));
+                StaffInterviewExtraQuestion.create(application, requireUser(userId), content, nextOrder));
         staffInterviewRecordRepository.flush();
-        return sheet(recruitmentId, application);
+        return sheet(userId, recruitmentId, application);
     }
 
-    /** 내용과 답변 중 보낸 것만 바꾼다. */
+    /** 내용과 답변 중 보낸 것만 바꾼다. 내용은 만든 사람과 회장단만 고치고, 답변은 각자 본인 것만 적는다. */
     @Transactional
-    public StaffInterviewSheetDetail updateExtraQuestion(Integer recruitmentId, Integer applicationId,
+    public StaffInterviewSheetDetail updateExtraQuestion(Long userId, Integer recruitmentId, Integer applicationId,
                                                          Integer extraQuestionId, String content, String answer) {
         requireClosed(recruitmentId);
         StaffApplication application = requireApplication(recruitmentId, applicationId);
         StaffInterviewExtraQuestion extra = requireExtra(applicationId, extraQuestionId);
         if (content != null) {
+            requireExtraEditable(userId, extra);
             extra.updateContent(content);
         }
         if (answer != null) {
-            extra.updateAnswer(answer);
+            saveExtraAnswer(userId, extra, answer);
         }
         staffInterviewRecordRepository.flush();
-        return sheet(recruitmentId, application);
+        return sheet(userId, recruitmentId, application);
     }
 
+    /** 만든 사람과 회장단만 지운다. 다른 면접관의 답변이 있으면 그 기록이 사라지지 않도록 막는다. */
     @Transactional
-    public StaffInterviewSheetDetail deleteExtraQuestion(Integer recruitmentId, Integer applicationId,
+    public StaffInterviewSheetDetail deleteExtraQuestion(Long userId, Integer recruitmentId, Integer applicationId,
                                                          Integer extraQuestionId) {
         requireClosed(recruitmentId);
         StaffApplication application = requireApplication(recruitmentId, applicationId);
-        staffInterviewRecordRepository.deleteExtraQuestion(requireExtra(applicationId, extraQuestionId));
+        StaffInterviewExtraQuestion extra = requireExtra(applicationId, extraQuestionId);
+        requireExtraEditable(userId, extra);
+        if (staffInterviewRecordRepository.existsExtraAnswerByOthers(extraQuestionId, userId)) {
+            throw new ForifException(ErrorCode.STAFF_INTERVIEW_QUESTION_ANSWERED);
+        }
+        staffInterviewRecordRepository.findExtraAnswer(extraQuestionId, userId)
+                .ifPresent(staffInterviewRecordRepository::deleteExtraAnswer);
+        staffInterviewRecordRepository.deleteExtraQuestion(extra);
         staffInterviewRecordRepository.flush();
-        return sheet(recruitmentId, application);
+        return sheet(userId, recruitmentId, application);
     }
 
-    private StaffInterviewSheetDetail sheet(Integer recruitmentId, StaffApplication application) {
+    private void saveExtraAnswer(Long userId, StaffInterviewExtraQuestion extra, String answer) {
+        Optional<StaffInterviewExtraAnswer> current =
+                staffInterviewRecordRepository.findExtraAnswer(extra.getId(), userId);
+        if (answer.isBlank()) {
+            current.ifPresent(staffInterviewRecordRepository::deleteExtraAnswer);
+            return;
+        }
+        current.ifPresentOrElse(
+                saved -> saved.updateAnswer(answer),
+                () -> staffInterviewRecordRepository.saveExtraAnswer(
+                        StaffInterviewExtraAnswer.create(extra, requireUser(userId), answer)));
+    }
+
+    private StaffInterviewSheetDetail sheet(Long userId, Integer recruitmentId, StaffApplication application) {
         Integer applicationId = application.getId();
-        Map<Integer, String> answers = staffInterviewRecordRepository.findAnswersByApplicationId(applicationId)
+        Map<Integer, String> answers = staffInterviewRecordRepository.findAnswersByInterviewer(applicationId, userId)
                 .stream()
                 .collect(Collectors.toMap(answer -> answer.getQuestion().getId(), StaffInterviewAnswer::getAnswer));
         List<StaffInterviewQuestion> questions = staffInterviewQuestionRepository.findAllByRecruitmentId(recruitmentId);
@@ -208,9 +271,15 @@ public class StaffInterviewBoardService {
 
         Optional<StaffInterviewRecord> record = staffInterviewRecordRepository.findRecordByApplicationId(applicationId);
         StaffInterviewStatus status = record.map(StaffInterviewRecord::getStatus).orElse(StaffInterviewStatus.BEFORE);
+        Map<Integer, String> extraAnswers = staffInterviewRecordRepository
+                .findExtraAnswersByInterviewer(applicationId, userId).stream()
+                .collect(Collectors.toMap(answer -> answer.getExtraQuestion().getId(),
+                        StaffInterviewExtraAnswer::getAnswer));
+        boolean presidentTeam = staffAccountService.isPresidentTeam(userId);
         List<ExtraQuestion> extras = staffInterviewRecordRepository.findExtraQuestionsByApplicationId(applicationId)
                 .stream()
-                .map(extra -> new ExtraQuestion(extra.getId(), extra.getContent(), extra.getAnswer()))
+                .map(extra -> new ExtraQuestion(extra.getId(), extra.getContent(), extraAnswers.get(extra.getId()),
+                        presidentTeam || extra.isCreatedBy(userId)))
                 .toList();
 
         return new StaffInterviewSheetDetail(
@@ -315,6 +384,17 @@ public class StaffInterviewBoardService {
         return staffApplicationRepository.findDetailById(applicationId)
                 .filter(application -> application.getRecruitment().getId().equals(recruitmentId))
                 .orElseThrow(() -> new ForifException(ErrorCode.STAFF_APPLICATION_NOT_FOUND));
+    }
+
+    private User requireUser(Long userId) {
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new ForifException(ErrorCode.USER_NOT_FOUND));
+    }
+
+    private void requireExtraEditable(Long userId, StaffInterviewExtraQuestion extra) {
+        if (!extra.isCreatedBy(userId) && !staffAccountService.isPresidentTeam(userId)) {
+            throw new ForifException(ErrorCode.INSUFFICIENT_PERMISSION);
+        }
     }
 
     private StaffInterviewExtraQuestion requireExtra(Integer applicationId, Integer extraQuestionId) {

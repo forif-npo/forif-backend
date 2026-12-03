@@ -3,6 +3,7 @@ package org.forif_backend.web.staffrecruitment.dto;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewBoardDetail;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewScheduleDetail.Slot;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewSheetDetail;
+import org.forif_backend.application.staffrecruitment.dto.StaffInterviewerRecordDetail;
 import org.forif_backend.application.staffrecruitment.dto.StaffRegistrationResult;
 import org.forif_backend.domain.staffrecruitment.StaffInterviewStatus;
 
@@ -59,7 +60,7 @@ public final class StaffInterviewResponses {
                                               List<QuestionAnswerResponse> questions) {
     }
 
-    public record ExtraQuestionResponse(Integer extraQuestionId, String content, String answer) {
+    public record ExtraQuestionResponse(Integer extraQuestionId, String content, String answer, boolean canEdit) {
     }
 
     public record SheetResponse(
@@ -86,7 +87,8 @@ public final class StaffInterviewResponses {
                     department(detail.firstDepartment()),
                     department(detail.secondDepartment()),
                     detail.extraQuestions().stream()
-                            .map(extra -> new ExtraQuestionResponse(extra.extraQuestionId(), extra.content(), extra.answer()))
+                            .map(extra -> new ExtraQuestionResponse(extra.extraQuestionId(), extra.content(),
+                                    extra.answer(), extra.canEdit()))
                             .toList(),
                     PassedDepartmentResponse.from(detail.passedDepartment()),
                     detail.resultsFinalized());
@@ -101,6 +103,32 @@ public final class StaffInterviewResponses {
         private static DepartmentQuestionsResponse department(StaffInterviewSheetDetail.DepartmentQuestions value) {
             return value == null ? null : new DepartmentQuestionsResponse(
                     value.departmentId(), value.departmentName(), answers(value.questions()));
+        }
+    }
+
+    public record InterviewerAnswerResponse(Integer questionId, String answer) {
+    }
+
+    public record InterviewerExtraAnswerResponse(Integer extraQuestionId, String answer) {
+    }
+
+    /** 면접관 한 명의 답변. 질문 내용은 기록지의 질문 ID로 찾는다. */
+    public record InterviewerRecordResponse(
+            Long interviewerId,
+            String interviewerName,
+            List<InterviewerAnswerResponse> answers,
+            List<InterviewerExtraAnswerResponse> extraAnswers
+    ) {
+        public static InterviewerRecordResponse from(StaffInterviewerRecordDetail detail) {
+            return new InterviewerRecordResponse(
+                    detail.interviewerId(),
+                    detail.interviewerName(),
+                    detail.answers().stream()
+                            .map(item -> new InterviewerAnswerResponse(item.questionId(), item.answer()))
+                            .toList(),
+                    detail.extraAnswers().stream()
+                            .map(item -> new InterviewerExtraAnswerResponse(item.extraQuestionId(), item.answer()))
+                            .toList());
         }
     }
 
