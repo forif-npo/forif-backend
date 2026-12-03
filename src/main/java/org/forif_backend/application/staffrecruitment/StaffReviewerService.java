@@ -99,7 +99,12 @@ public class StaffReviewerService {
         StaffRecruitment recruitment = requireRecruitment(recruitmentId);
         LocalDateTime now = LocalDateTime.now();
 
-        if (expiresAt == null || !expiresAt.isAfter(now)) {
+        if (expiresAt == null) {
+            throw new ForifException(ErrorCode.INVALID_INPUT);
+        }
+        // 권한은 일 단위로 운영한다. 어떤 시각을 받아도 그날 끝까지 유효하게 저장한다.
+        LocalDateTime endOfExpiryDate = expiresAt.toLocalDate().atTime(23, 59, 59);
+        if (!endOfExpiryDate.isAfter(now)) {
             throw new ForifException(ErrorCode.INVALID_INPUT);
         }
         requireGrantable(targetUserId);
@@ -112,12 +117,12 @@ public class StaffReviewerService {
             User target = userRepository.findById(targetUserId)
                     .orElseThrow(() -> new ForifException(ErrorCode.USER_NOT_FOUND));
             reviewer = staffRecruitmentReviewerRepository.save(
-                    StaffRecruitmentReviewer.grant(recruitment, target, granterUserId, now, expiresAt));
+                    StaffRecruitmentReviewer.grant(recruitment, target, granterUserId, now, endOfExpiryDate));
         } else if (reviewer.isActive(now)) {
             throw new ForifException(ErrorCode.STAFF_REVIEWER_ALREADY_EXISTS);
         } else {
             // 회수·만료된 권한은 같은 행에서 다시 부여한다.
-            reviewer.regrant(granterUserId, now, expiresAt);
+            reviewer.regrant(granterUserId, now, endOfExpiryDate);
         }
 
         try {
