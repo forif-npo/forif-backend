@@ -762,8 +762,10 @@ public class HackathonServiceTest extends DefaultMockitoTest {
         hackathonService.createSubmission(hackathonId, teamA.hackathonTeamId(), 2L, submissionRequest, null);
         hackathonService.createSubmission(hackathonId, teamB.hackathonTeamId(), 3L, submissionRequest, null);
 
-        hackathonService.createCriterion(hackathonId, new CriterionRequest("창의성", null, 5, BigDecimal.ONE, 1));
-        hackathonService.createCriterion(hackathonId, new CriterionRequest("완성도", null, 5, BigDecimal.ONE, 2));
+        hackathonService.createCriterion(hackathonId,
+                new CriterionRequest(CompetitionType.HACKATHON, "창의성", null, 5, BigDecimal.ONE, 1));
+        hackathonService.createCriterion(hackathonId,
+                new CriterionRequest(CompetitionType.HACKATHON, "완성도", null, 5, BigDecimal.ONE, 2));
         List<CriterionResponse> criteria = hackathonService.getCriteria(hackathonId);
         EvaluationRequest evaluationRequest = new EvaluationRequest(List.of(
                 new EvaluationRequest.Score(criteria.get(0).criterionId(), 5),
@@ -782,6 +784,55 @@ public class HackathonServiceTest extends DefaultMockitoTest {
 
         assertThat(evaluation.totalScore()).isEqualByComparingTo(BigDecimal.valueOf(9));
         assertThat(evaluation.scores()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("같은 대회 안에서도 팀 유형에 맞는 심사 기준만 적용한다")
+    @Sql({"/sql/user-test-data.sql"})
+    @Sql(statements = {
+            "INSERT INTO tb_staff_account (user_id, password, name, role, affiliation, created_at, updated_at) VALUES (1, 'pw', '표준성', 'ADMIN', '운영진', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            "INSERT INTO tb_staff_account (user_id, password, name, role, affiliation, created_at, updated_at) VALUES (2, 'pw', '참가자', 'ADMIN', '운영진', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+    })
+    void evaluationsUseCriteriaForTheTargetTeamCompetitionType() {
+        Long hackathonId = createDefaultHackathon();
+        hackathonService.registerParticipant(hackathonId, 1L);
+        hackathonService.registerParticipant(hackathonId, 2L);
+        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
+
+        TeamResponse hackathonTeam = hackathonService.createTeam(
+                hackathonId, 1L, new CreateTeamRequest("해커톤 팀", null, null, CompetitionType.HACKATHON, 4));
+        TeamResponse ideathonTeam = hackathonService.createTeam(
+                hackathonId, 2L, new CreateTeamRequest("아이디어톤 팀", null, null, CompetitionType.IDEATHON, 4));
+
+        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.IN_PROGRESS);
+        createSubmission(hackathonId, hackathonTeam, 1L, "해커톤 결과물");
+        createSubmission(hackathonId, ideathonTeam, 2L, "아이디어톤 결과물");
+
+        CriterionResponse hackathonCriterion = hackathonService.createCriterion(hackathonId,
+                new CriterionRequest(CompetitionType.HACKATHON, "실현 가능성", null, 10, BigDecimal.ONE, 1));
+        CriterionResponse ideathonCriterion = hackathonService.createCriterion(hackathonId,
+                new CriterionRequest(CompetitionType.IDEATHON, "실현 가능성", null, 10, BigDecimal.valueOf(2), 1));
+        assertThat(hackathonService.getCriteria(hackathonId, CompetitionType.HACKATHON))
+                .extracting(CriterionResponse::criterionId).containsExactly(hackathonCriterion.criterionId());
+        assertThat(hackathonService.getCriteria(hackathonId, CompetitionType.IDEATHON))
+                .extracting(CriterionResponse::criterionId).containsExactly(ideathonCriterion.criterionId());
+
+        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.JUDGING);
+
+        EvaluationResponse hackathonEvaluation = hackathonService.createEvaluation(
+                hackathonId, hackathonTeam.hackathonTeamId(), 1L,
+                new EvaluationRequest(List.of(new EvaluationRequest.Score(hackathonCriterion.criterionId(), 8))));
+        assertThat(hackathonEvaluation.totalScore()).isEqualByComparingTo(BigDecimal.valueOf(8));
+
+        assertThatThrownBy(() -> hackathonService.createEvaluation(
+                hackathonId, ideathonTeam.hackathonTeamId(), 1L,
+                new EvaluationRequest(List.of(new EvaluationRequest.Score(hackathonCriterion.criterionId(), 8)))))
+                .hasMessage(ErrorCode.HACKATHON_INVALID_EVALUATION_SCORE.getMessage());
+
+        EvaluationResponse ideathonEvaluation = hackathonService.createEvaluation(
+                hackathonId, ideathonTeam.hackathonTeamId(), 1L,
+                new EvaluationRequest(List.of(new EvaluationRequest.Score(ideathonCriterion.criterionId(), 8))));
+        assertThat(ideathonEvaluation.totalScore()).isEqualByComparingTo(BigDecimal.valueOf(16));
     }
 
     private SubmissionResponse createSubmission(Long hackathonId, TeamResponse team, Long userId, String projectName) {

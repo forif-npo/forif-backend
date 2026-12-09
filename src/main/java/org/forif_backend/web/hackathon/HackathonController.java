@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.forif_backend.application.hackathon.HackathonService;
 import org.forif_backend.common.dto.response.ApiResponse;
 import org.forif_backend.common.dto.response.CursorPageResponse;
+import org.forif_backend.domain.hackathon.CompetitionType;
 import org.forif_backend.domain.hackathon.HackathonStatus;
 import org.forif_backend.domain.hackathon.JoinRequestStatus;
 import org.forif_backend.domain.hackathon.ParticipantStatus;
@@ -303,7 +304,8 @@ public class HackathonController {
                 hackathonService.getSubmissionStatuses(hackathonId, cursor, page, size)));
     }
 
-    @Operation(summary = "평가 기준 생성 (어드민 전용)")
+    @Operation(summary = "평가 기준 생성 (어드민 전용)",
+            description = "대회 유형(해커톤/아이디어톤)별 평가 기준을 등록합니다.")
     @PostMapping("/api/v1/admin/hackathons/{hackathonId}/criteria")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<CriterionResponse>> createCriterion(
@@ -313,7 +315,8 @@ public class HackathonController {
         return ResponseEntity.ok(ApiResponse.success(hackathonService.createCriterion(hackathonId, request)));
     }
 
-    @Operation(summary = "평가 기준 수정 (어드민 전용)")
+    @Operation(summary = "평가 기준 수정 (어드민 전용)",
+            description = "기준에 평가 점수가 존재하면 대회 유형을 변경할 수 없습니다.")
     @PutMapping("/api/v1/admin/hackathons/{hackathonId}/criteria/{criterionId}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<CriterionResponse>> updateCriterion(
@@ -339,11 +342,14 @@ public class HackathonController {
     @GetMapping("/api/v1/hackathons/{hackathonId}/criteria")
     public ResponseEntity<ApiResponse<CursorPageResponse<CriterionResponse>>> getCriteria(
             @PathVariable Long hackathonId,
+            @Parameter(description = "심사 기준을 가져올 대회 유형")
+            @RequestParam(name = "competitionType", required = false) CompetitionType competitionType,
             @Parameter(description = "이전 페이지의 마지막 평가 기준 ID (cursor 모드)") @RequestParam(required = false) Integer cursor,
             @Parameter(description = "페이지 번호, 0부터 시작 (offset 모드)") @RequestParam(required = false) Integer page,
             @Parameter(description = "페이지 당 항목 수") @RequestParam(defaultValue = "20") int size
     ) {
-        return ResponseEntity.ok(ApiResponse.success(hackathonService.getCriteria(hackathonId, cursor, page, size)));
+        return ResponseEntity.ok(ApiResponse.success(
+                hackathonService.getCriteria(hackathonId, competitionType, cursor, page, size)));
     }
 
     @Operation(summary = "팀 평가 제출")

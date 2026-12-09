@@ -1,7 +1,7 @@
 package org.forif_backend.domain.hackathon;
 
 /**
- * 대회 이벤트의 진행 유형.
+ * 해커톤 회차 안에서 각 팀이 참가하는 경쟁 부문.
  */
 public enum CompetitionType {
     IDEATHON,

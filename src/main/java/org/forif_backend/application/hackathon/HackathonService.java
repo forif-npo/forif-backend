@@ -556,6 +556,7 @@ public class HackathonService {
         HackathonEvent event = getEvent(hackathonId);
         HackathonEvaluationCriterion criterion = HackathonEvaluationCriterion.create(
                 event,
+                request.competitionType(),
                 request.name(),
                 request.description(),
                 request.maxScore() != null ? request.maxScore() : DEFAULT_MAX_SCORE,
@@ -568,7 +569,12 @@ public class HackathonService {
     @Transactional
     public CriterionResponse updateCriterion(Long hackathonId, Long criterionId, CriterionRequest request) {
         HackathonEvaluationCriterion criterion = getCriterionOrThrow(hackathonId, criterionId);
-        criterion.update(request.name(), request.description(), request.maxScore(), request.weight(), request.displayOrder());
+        if (criterion.getCompetitionType() != request.competitionType()
+                && hackathonRepository.existsEvaluationScoreByCriterionId(criterionId)) {
+            throw new ForifException(ErrorCode.HACKATHON_EVALUATION_CRITERION_TYPE_LOCKED);
+        }
+        criterion.update(request.competitionType(), request.name(), request.description(), request.maxScore(),
+                request.weight(), request.displayOrder());
         return CriterionResponse.from(criterion);
     }
 
@@ -582,14 +588,23 @@ public class HackathonService {
     }
 
     public List<CriterionResponse> getCriteria(Long hackathonId) {
+        return getCriteria(hackathonId, null);
+    }
+
+    public List<CriterionResponse> getCriteria(Long hackathonId, CompetitionType competitionType) {
         getEvent(hackathonId);
-        return hackathonRepository.findCriteria(hackathonId).stream()
+        List<HackathonEvaluationCriterion> criteria = competitionType == null
+                ? hackathonRepository.findCriteria(hackathonId)
+                : hackathonRepository.findCriteria(hackathonId, competitionType);
+        return criteria.stream()
                 .map(CriterionResponse::from)
                 .toList();
     }
 
-    public CursorPageResponse<CriterionResponse> getCriteria(Long hackathonId, Integer cursor, Integer page, int size) {
-        return paginate(getCriteria(hackathonId), cursor, page, size, CriterionResponse::criterionId);
+    public CursorPageResponse<CriterionResponse> getCriteria(Long hackathonId, CompetitionType competitionType,
+                                                             Integer cursor, Integer page, int size) {
+        return paginate(getCriteria(hackathonId, competitionType), cursor, page, size,
+                CriterionResponse::criterionId);
     }
 
     @Transactional
@@ -806,7 +821,7 @@ public class HackathonService {
         }
 
         EvaluatorType evaluatorType = resolveEvaluatorType(hackathonId, teamId, evaluatorId);
-        ScoreValidationResult validation = validateScores(hackathonId, request);
+        ScoreValidationResult validation = validateScores(hackathonId, targetTeam.getCompetitionType(), request);
         LocalDateTime now = now();
 
         Optional<HackathonEvaluation> existing = hackathonRepository.findEvaluation(hackathonId, teamId, evaluatorId);
@@ -846,8 +861,9 @@ public class HackathonService {
         return EvaluatorType.PARTICIPANT;
     }
 
-    private ScoreValidationResult validateScores(Long hackathonId, EvaluationRequest request) {
-        List<HackathonEvaluationCriterion> criteria = hackathonRepository.findCriteria(hackathonId);
+    private ScoreValidationResult validateScores(Long hackathonId, CompetitionType competitionType,
+                                                 EvaluationRequest request) {
+        List<HackathonEvaluationCriterion> criteria = hackathonRepository.findCriteria(hackathonId, competitionType);
         if (criteria.isEmpty()) {
             throw new ForifException(ErrorCode.HACKATHON_EVALUATION_CRITERIA_REQUIRED);
         }

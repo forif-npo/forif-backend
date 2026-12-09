@@ -61,6 +61,7 @@ public enum ErrorCode {
     HACKATHON_INVALID_EVALUATION_SCORE(HttpStatus.BAD_REQUEST, "FOR062-400", "평가 점수가 유효하지 않습니다."),
     HACKATHON_EVALUATION_CRITERIA_REQUIRED(HttpStatus.BAD_REQUEST, "FOR063-400", "평가 기준이 필요합니다."),
     HACKATHON_EVALUATION_CRITERION_HAS_SCORES(HttpStatus.BAD_REQUEST, "FOR075-400", "이미 평가에 사용된 기준은 삭제할 수 없습니다."),
+    HACKATHON_EVALUATION_CRITERION_TYPE_LOCKED(HttpStatus.CONFLICT, "FOR178-409", "평가 점수가 등록된 기준의 대회 유형은 변경할 수 없습니다."),
     HACKATHON_REGISTRATION_CLOSED(HttpStatus.BAD_REQUEST, "FOR078-400", "해커톤 참가 모집 기간이 아닙니다."),
     HACKATHON_INVALID_TECH_STACK(HttpStatus.BAD_REQUEST, "FOR079-400", "해커톤 기술 태그가 유효하지 않습니다."),
 
@@ -162,6 +163,7 @@ public enum ErrorCode {
     FORIF_TEAM_MEMBER_ALREADY_EXISTS(HttpStatus.CONFLICT, "FOR121-409", "이미 해당 학기 운영진 명단에 있습니다."),
     SEMESTER_NEXT_PRESIDENT_REQUIRED(HttpStatus.BAD_REQUEST, "FOR122-400", "차기 회장은 운영진 계정을 가진 사람 중에서 지정해야 합니다."),
     FORIF_TEAM_LEADERSHIP_ALREADY_EXISTS(HttpStatus.CONFLICT, "FOR170-409", "해당 학기의 회장 또는 부회장이 이미 지정되어 있습니다."),
+    FORIF_TEAM_DEPARTMENT_LEADER_ALREADY_EXISTS(HttpStatus.CONFLICT, "FOR179-409", "해당 학기의 같은 부서에 팀장이 이미 지정되어 있습니다."),
     SEMESTER_NEXT_PRESIDENT_MISMATCH(HttpStatus.CONFLICT, "FOR171-409", "학기 전환 대상과 다음 학기에 지정된 회장이 다릅니다."),
     SEMESTER_NEXT_TEAM_CONFLICT(HttpStatus.CONFLICT, "FOR172-409", "다음 학기 부회장을 회장 인계 대상으로 지정할 수 없습니다."),
 

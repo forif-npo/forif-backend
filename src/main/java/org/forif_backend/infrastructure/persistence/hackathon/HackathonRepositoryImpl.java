@@ -218,7 +218,13 @@ public class HackathonRepositoryImpl implements HackathonRepository {
 
     @Override
     public List<HackathonEvaluationCriterion> findCriteria(Long hackathonId) {
-        return criterionJpaRepository.findByHackathonIdOrderByDisplayOrderAsc(hackathonId);
+        return criterionJpaRepository.findByHackathonIdOrderByCompetitionTypeAscDisplayOrderAsc(hackathonId);
+    }
+
+    @Override
+    public List<HackathonEvaluationCriterion> findCriteria(Long hackathonId, CompetitionType competitionType) {
+        return criterionJpaRepository.findByHackathonIdAndCompetitionTypeOrderByDisplayOrderAsc(
+                hackathonId, competitionType);
     }
 
     @Override
