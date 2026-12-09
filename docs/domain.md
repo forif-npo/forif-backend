@@ -147,10 +147,10 @@ RECRUITING ──▶ TEAM_BUILDING ──▶ IN_PROGRESS ──▶ JUDGING ─�
 | `tb_hackathon_team` · `_member` | 팀 (`FORMING` / `CONFIRMED` / `DISBANDED`), 팀원 역할(`LEADER` / `MEMBER`) |
 | `tb_hackathon_join_request` | 팀 가입 신청 |
 | `tb_hackathon_submission` · `_tech_stack` | 결과물과 기술 스택 |
-| `tb_hackathon_evaluation_criterion` · `_evaluation` · `_evaluation_score` | 평가 기준·평가·항목별 점수 |
+| `tb_hackathon_evaluation_criterion` · `_evaluation` · `_evaluation_score` | 대회 유형별 평가 기준·평가·항목별 점수 |
 | `tb_hackathon_award` | 수상 결과 |
 
-경쟁 부문은 `IDEATHON` 과 `HACKATHON` 두 가지이고, 평가자는 `PARTICIPANT`(참가자 상호평가)와 `ADMIN`(운영진 심사)으로 나뉩니다.
+경쟁 부문은 팀 단위로 `IDEATHON` 과 `HACKATHON` 중 선택합니다. 한 회차 안에 두 유형의 팀이 함께 참가할 수 있으며 평가 기준은 회차와 경쟁 부문별로 관리합니다. 평가자는 `PARTICIPANT`(참가자 상호평가)와 `ADMIN`(운영진 심사)으로 나뉩니다.
 
 아카이브(`/api/v1/archive/**`)는 종료된 해커톤만 공개하며 인증이 필요 없습니다.
 

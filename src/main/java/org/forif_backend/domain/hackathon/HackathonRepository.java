@@ -82,6 +82,8 @@ public interface HackathonRepository {
 
     List<HackathonEvaluationCriterion> findCriteria(Long hackathonId);
 
+    List<HackathonEvaluationCriterion> findCriteria(Long hackathonId, CompetitionType competitionType);
+
     void deleteCriterion(HackathonEvaluationCriterion criterion);
 
     boolean existsEvaluationScoreByCriterionId(Long criterionId);
