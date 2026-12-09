@@ -11,7 +11,6 @@ import org.forif_backend.application.staffrecruitment.StaffReviewerService;
 import org.forif_backend.common.dto.response.ApiResponse;
 import org.forif_backend.web.staffrecruitment.dto.StaffInterviewRequests.*;
 import org.forif_backend.web.staffrecruitment.dto.StaffInterviewResponses.BoardResponse;
-import org.forif_backend.web.staffrecruitment.dto.StaffInterviewResponses.InterviewerRecordResponse;
 import org.forif_backend.web.staffrecruitment.dto.StaffInterviewResponses.SheetResponse;
 import org.forif_backend.web.staffrecruitment.dto.StaffInterviewResponses.StaffRegistrationResponse;
 import org.springframework.http.CacheControl;
@@ -24,7 +23,7 @@ import java.util.List;
 
 /**
  * 면접 관리. 보드에서 면접자 상태를 옮기고, 면접 중에 답변과 기타 질문을 적는다.
- * 보드·기록지 조회와 본인 답변·기타 질문은 회장단과 유효한 열람자가, 상태·결과·비교는 회장단만 쓴다.
+ * 보드·기록지 조회와 본인 답변·기타 질문은 회장단과 유효한 열람자가, 상태·결과 변경은 회장단만 쓴다.
  * 지원서 내용은 기존 지원서 상세 API로 읽는다.
  */
 @Tag(name = "운영진 모집 면접 관리 (회장단·열람자)", description = "면접 보드, 면접 기록지, 답변·기타 질문")
@@ -69,20 +68,6 @@ public class AdminStaffInterviewController {
     ) {
         staffReviewerService.requireApplicationAccess(userId, recruitmentId);
         return noStore(SheetResponse.from(staffInterviewBoardService.getSheet(userId, recruitmentId, applicationId)));
-    }
-
-    @Operation(summary = "면접관별 답변 비교 (회장단)",
-            description = "지원자 한 명에 대한 면접관별 답변입니다. 질문 내용은 기록지의 질문 ID로 찾습니다.")
-    @GetMapping("/{applicationId}/interviewer-records")
-    public ResponseEntity<ApiResponse<List<InterviewerRecordResponse>>> interviewerRecords(
-            @AuthenticationPrincipal Long userId,
-            @PathVariable Integer recruitmentId,
-            @PathVariable Integer applicationId
-    ) {
-        staffAccountService.requirePresidentTeam(userId);
-        return noStore(staffInterviewBoardService.getInterviewerRecords(recruitmentId, applicationId).stream()
-                .map(InterviewerRecordResponse::from)
-                .toList());
     }
 
     @Operation(summary = "면접 상태 변경", description = "보드에서 옮기거나 면접 완료·합격·불합격 버튼으로 바꿉니다.")
@@ -158,7 +143,9 @@ public class AdminStaffInterviewController {
 
     @Operation(summary = "합격자 운영진 등록",
             description = "면접 결과 최종 확정 후 합격자를 모집 회차의 활동 학기 운영진 명단에 배정 부서로 올립니다. "
-                    + "이미 명단에 있는 사람은 건너뛰므로 여러 번 눌러도 됩니다. "
+                    + "이미 명단에 있는 사람은 건너뜁니다. 회차당 한 번만 실행되며 완료 후 재요청은 "
+                    + "already_completed=true로 반환합니다. "
+                    + "배정 부서는 지원자의 지망과 무관하게 모집 회차에 등록된 부서에서 고를 수 있습니다. "
                     + "차기 학기 SW 합격자는 회장단이 등록할 수 있고, 현재 학기 SW 등록은 현직 회장만 할 수 있습니다.")
     @PostMapping("/staff-registration")
     public ResponseEntity<ApiResponse<StaffRegistrationResponse>> registerPassedApplicants(

@@ -78,6 +78,10 @@ public class StaffRecruitment extends BaseTimeEntity {
     @Column(name = "interview_results_finalized_at")
     private LocalDateTime interviewResultsFinalizedAt;
 
+    /** 합격자의 운영진 명단 등록을 마친 시각. 회차당 한 번만 등록할 수 있다. */
+    @Column(name = "staff_registration_completed_at")
+    private LocalDateTime staffRegistrationCompletedAt;
+
     @Version
     @Column(nullable = false)
     private Long version;
@@ -263,6 +267,16 @@ public class StaffRecruitment extends BaseTimeEntity {
         }
         if (interviewResultsFinalizedAt == null) {
             interviewResultsFinalizedAt = now;
+        }
+    }
+
+    public boolean isStaffRegistrationCompleted() {
+        return staffRegistrationCompletedAt != null;
+    }
+
+    public void markStaffRegistrationCompleted(LocalDateTime now) {
+        if (staffRegistrationCompletedAt == null) {
+            staffRegistrationCompletedAt = now;
         }
     }
 
