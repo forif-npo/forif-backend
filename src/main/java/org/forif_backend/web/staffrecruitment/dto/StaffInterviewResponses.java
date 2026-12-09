@@ -74,6 +74,7 @@ public final class StaffInterviewResponses {
             DepartmentQuestionsResponse secondDepartment,
             List<ExtraQuestionResponse> extraQuestions,
             PassedDepartmentResponse passedDepartment,
+            List<AssignableDepartmentResponse> assignableDepartments,
             boolean resultsFinalized
     ) {
         public static SheetResponse from(StaffInterviewSheetDetail detail) {
@@ -91,6 +92,10 @@ public final class StaffInterviewResponses {
                                     extra.answer(), extra.canEdit()))
                             .toList(),
                     PassedDepartmentResponse.from(detail.passedDepartment()),
+                    detail.assignableDepartments().stream()
+                            .map(department -> new AssignableDepartmentResponse(
+                                    department.departmentId(), department.departmentName()))
+                            .toList(),
                     detail.resultsFinalized());
         }
 
@@ -104,6 +109,9 @@ public final class StaffInterviewResponses {
             return value == null ? null : new DepartmentQuestionsResponse(
                     value.departmentId(), value.departmentName(), answers(value.questions()));
         }
+    }
+
+    public record AssignableDepartmentResponse(Integer departmentId, String departmentName) {
     }
 
     public record InterviewerAnswerResponse(Integer questionId, String answer) {

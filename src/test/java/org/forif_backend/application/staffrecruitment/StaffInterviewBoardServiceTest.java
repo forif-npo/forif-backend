@@ -206,11 +206,13 @@ class StaffInterviewBoardServiceTest {
     }
 
     @Test
-    void 지원하지_않은_부서로는_합격시킬_수_없다() {
-        assertThatThrownBy(() -> staffInterviewBoardService.changeStatus(
-                PRESIDENT_ID, RECRUITMENT_ID, APPLICATION_ID, StaffInterviewStatus.PASSED, DESIGN))
-                .isInstanceOf(ForifException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
+    void 지원자가_고르지_않은_모집_부서에도_합격시킬_수_있다() {
+        staffInterviewBoardService.changeStatus(
+                PRESIDENT_ID, RECRUITMENT_ID, APPLICATION_ID, StaffInterviewStatus.PASSED, DESIGN);
+
+        ArgumentCaptor<StaffInterviewRecord> saved = ArgumentCaptor.forClass(StaffInterviewRecord.class);
+        verify(staffInterviewRecordRepository).saveRecord(saved.capture());
+        assertThat(saved.getValue().getPassedDepartment().getId()).isEqualTo(DESIGN);
     }
 
     @Test

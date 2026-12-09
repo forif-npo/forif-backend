@@ -134,8 +134,8 @@ public class StaffInterviewBoardService {
     }
 
     /**
-     * 면접 상태를 바꾼다. 합격이면 지원자의 1지망·2지망 중 배정할 부서를 함께 받는다.
-     * 지망이 하나뿐이면 부서를 생략해도 그 부서로 배정한다.
+     * 면접 상태를 바꾼다. 합격이면 해당 모집 회차의 부서 중 배정할 부서를 함께 받는다.
+     * 부서를 생략하면 지원자의 지망이 하나일 때만 그 부서로 배정한다.
      */
     @Transactional
     public StaffInterviewSheetDetail changeStatus(Long userId, Integer recruitmentId, Integer applicationId,
@@ -152,7 +152,7 @@ public class StaffInterviewBoardService {
             throw new ForifException(ErrorCode.INVALID_INPUT);
         }
         StaffRecruitmentDepartment passedDepartment = status == StaffInterviewStatus.PASSED
-                ? chosenDepartment(application, passedDepartmentId)
+                ? recruitmentDepartment(recruitment, application, passedDepartmentId)
                 : null;
         staffInterviewRecordRepository.findRecordByApplicationId(applicationId)
                 .ifPresentOrElse(
@@ -282,6 +282,7 @@ public class StaffInterviewBoardService {
                         presidentTeam || extra.isCreatedBy(userId)))
                 .toList();
 
+        StaffRecruitment recruitment = requireRecruitment(recruitmentId);
         return new StaffInterviewSheetDetail(
                 applicationId,
                 application.getApplicantName(),
@@ -293,7 +294,11 @@ public class StaffInterviewBoardService {
                 departmentQuestions(application, StaffApplicationChoice.SECOND_PRIORITY, questions, answers),
                 extras,
                 passedDepartment(record),
-                requireRecruitment(recruitmentId).getInterviewResultsFinalizedAt() != null);
+                recruitment.getDepartments().stream()
+                        .map(department -> new StaffInterviewSheetDetail.AssignableDepartment(
+                                department.getId(), department.getName()))
+                        .toList(),
+                recruitment.getInterviewResultsFinalizedAt() != null);
     }
 
     private PassedDepartment passedDepartment(Optional<StaffInterviewRecord> record) {
@@ -302,8 +307,10 @@ public class StaffInterviewBoardService {
                 .orElse(null);
     }
 
-    /** 지원자가 고른 부서 중 하나여야 한다. 부서를 비웠으면 지망이 하나일 때만 그 부서로 정한다. */
-    private StaffRecruitmentDepartment chosenDepartment(StaffApplication application, Integer departmentId) {
+    /** 해당 모집 회차의 부서로 배정한다. 생략하면 지망이 하나일 때만 그 부서로 정한다. */
+    private StaffRecruitmentDepartment recruitmentDepartment(StaffRecruitment recruitment,
+                                                             StaffApplication application,
+                                                             Integer departmentId) {
         List<StaffRecruitmentDepartment> chosen = application.getChoices().stream()
                 .map(StaffApplicationChoice::getDepartment)
                 .toList();
@@ -313,7 +320,7 @@ public class StaffInterviewBoardService {
             }
             throw new ForifException(ErrorCode.INVALID_INPUT);
         }
-        return chosen.stream()
+        return recruitment.getDepartments().stream()
                 .filter(department -> department.getId().equals(departmentId))
                 .findFirst()
                 .orElseThrow(() -> new ForifException(ErrorCode.INVALID_INPUT));

@@ -28,7 +28,7 @@ public class StaffInterviewRecord extends BaseTimeEntity {
     @Column(nullable = false, length = 20)
     private StaffInterviewStatus status;
 
-    /** 합격자에게 배정한 부서. 지원자의 1지망·2지망 중 하나이고, 합격이 아니면 비어 있다. */
+    /** 합격자에게 배정한 부서. 합격이 아니면 비어 있다. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "passed_department_id")
     private StaffRecruitmentDepartment passedDepartment;
