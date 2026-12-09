@@ -3,7 +3,6 @@ package org.forif_backend.application.staffrecruitment;
 import org.forif_backend.application.staff.StaffAccountService;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewBoardDetail;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewSheetDetail;
-import org.forif_backend.application.staffrecruitment.dto.StaffInterviewerRecordDetail;
 import org.forif_backend.common.exception.ErrorCode;
 import org.forif_backend.common.exception.ForifException;
 import org.forif_backend.domain.staffrecruitment.*;
@@ -364,23 +363,6 @@ class StaffInterviewBoardServiceTest {
         staffInterviewBoardService.deleteExtraQuestion(PRESIDENT_ID, RECRUITMENT_ID, APPLICATION_ID, 5);
         verify(staffInterviewRecordRepository).deleteExtraAnswer(own);
         verify(staffInterviewRecordRepository).deleteExtraQuestion(extra);
-    }
-
-    @Test
-    void 비교는_면접관별로_답변을_묶는다() {
-        StaffInterviewExtraQuestion extra = extraQuestion(president);
-        when(staffInterviewRecordRepository.findAnswersWithInterviewer(APPLICATION_ID)).thenReturn(List.of(
-                StaffInterviewAnswer.create(application, common, reviewer, "면접관 기록"),
-                StaffInterviewAnswer.create(application, common, president, "회장 기록")));
-        when(staffInterviewRecordRepository.findExtraAnswersWithInterviewer(APPLICATION_ID)).thenReturn(List.of(
-                StaffInterviewExtraAnswer.create(extra, reviewer, "면접관 기타")));
-
-        assertThat(staffInterviewBoardService.getInterviewerRecords(RECRUITMENT_ID, APPLICATION_ID)).containsExactly(
-                new StaffInterviewerRecordDetail(PRESIDENT_ID, "가회장",
-                        List.of(new StaffInterviewerRecordDetail.Answer(1, "회장 기록")), List.of()),
-                new StaffInterviewerRecordDetail(REVIEWER_ID, "나면접관",
-                        List.of(new StaffInterviewerRecordDetail.Answer(1, "면접관 기록")),
-                        List.of(new StaffInterviewerRecordDetail.ExtraAnswer(5, "면접관 기타"))));
     }
 
     private StaffInterviewExtraQuestion extraQuestion(User creator) {

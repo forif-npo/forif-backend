@@ -74,15 +74,6 @@ class StaffInterviewAnswerRepositoryTest {
     }
 
     @Test
-    void 비교는_작성자를_아는_답변만_모두_읽는다() {
-        assertThat(repository.findAnswersWithInterviewer(applicationId))
-                .extracting(answer -> answer.getInterviewer().getUserName())
-                .containsExactlyInAnyOrder("가면접관", "나면접관");
-        assertThat(repository.findExtraAnswersWithInterviewer(applicationId))
-                .extracting(StaffInterviewExtraAnswer::getAnswer).containsExactly("내 기타");
-    }
-
-    @Test
     void 작성자를_모르는_답변도_다른_사람의_답변으로_본다() {
         assertThat(repository.existsExtraAnswerByOthers(extraId, MINE)).isFalse();
         assertThat(repository.existsExtraAnswerByOthers(extraId, OTHER)).isTrue();

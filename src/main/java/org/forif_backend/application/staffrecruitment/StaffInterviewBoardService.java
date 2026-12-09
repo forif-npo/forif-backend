@@ -10,7 +10,6 @@ import org.forif_backend.application.staffrecruitment.dto.StaffInterviewSheetDet
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewSheetDetail.ExtraQuestion;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewSheetDetail.PassedDepartment;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewSheetDetail.QuestionAnswer;
-import org.forif_backend.application.staffrecruitment.dto.StaffInterviewerRecordDetail;
 import org.forif_backend.common.exception.ErrorCode;
 import org.forif_backend.common.exception.ForifException;
 import org.forif_backend.domain.staffrecruitment.*;
@@ -28,7 +27,6 @@ import java.util.stream.Collectors;
  *
  * 회장단이 지원자 카드를 면접 전 → 면접 완료 → 합격·불합격으로 옮긴다.
  * 면접관(회장단과 유효한 열람자)은 같은 질문을 보고 답변은 각자 하나씩 적으며 본인 답변만 본다.
- * 면접관별 답변 비교는 회장단만 한다. 누가 부를 수 있는지는 컨트롤러가 검사한다.
  * 보드는 끌어 옮기는 화면이라 상태 사이의 이동을 막지 않는다.
  * 기록을 바꾸는 작업은 모집이 마감된 회차에서만 한다.
  */
@@ -99,38 +97,6 @@ public class StaffInterviewBoardService {
         requireRecruitment(recruitmentId);
         StaffApplication application = requireApplication(recruitmentId, applicationId);
         return sheet(userId, recruitmentId, application);
-    }
-
-    /** 지원자 한 명에 대한 면접관별 답변. 작성자를 모르는 기존 답변은 담지 않는다. */
-    @Transactional(readOnly = true)
-    public List<StaffInterviewerRecordDetail> getInterviewerRecords(Integer recruitmentId, Integer applicationId) {
-        requireRecruitment(recruitmentId);
-        requireApplication(recruitmentId, applicationId);
-        Map<Long, List<StaffInterviewAnswer>> answers = staffInterviewRecordRepository
-                .findAnswersWithInterviewer(applicationId).stream()
-                .collect(Collectors.groupingBy(answer -> answer.getInterviewer().getId()));
-        Map<Long, List<StaffInterviewExtraAnswer>> extras = staffInterviewRecordRepository
-                .findExtraAnswersWithInterviewer(applicationId).stream()
-                .collect(Collectors.groupingBy(answer -> answer.getInterviewer().getId()));
-        Map<Long, User> interviewers = new HashMap<>();
-        answers.forEach((id, items) -> interviewers.put(id, items.get(0).getInterviewer()));
-        extras.forEach((id, items) -> interviewers.put(id, items.get(0).getInterviewer()));
-
-        return interviewers.values().stream()
-                .sorted(Comparator.comparing(User::getUserName, Comparator.nullsLast(Comparator.naturalOrder()))
-                        .thenComparing(User::getId))
-                .map(user -> new StaffInterviewerRecordDetail(
-                        user.getId(),
-                        user.getUserName(),
-                        answers.getOrDefault(user.getId(), List.of()).stream()
-                                .map(answer -> new StaffInterviewerRecordDetail.Answer(
-                                        answer.getQuestion().getId(), answer.getAnswer()))
-                                .toList(),
-                        extras.getOrDefault(user.getId(), List.of()).stream()
-                                .map(answer -> new StaffInterviewerRecordDetail.ExtraAnswer(
-                                        answer.getExtraQuestion().getId(), answer.getAnswer()))
-                                .toList()))
-                .toList();
     }
 
     /**

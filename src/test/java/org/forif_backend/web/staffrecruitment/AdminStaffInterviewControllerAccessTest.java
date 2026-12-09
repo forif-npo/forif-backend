@@ -45,12 +45,11 @@ class AdminStaffInterviewControllerAccessTest {
     }
 
     @Test
-    void 열람자라도_회장단이_아니면_비교와_결과_결정은_할_수_없다() {
+    void 열람자는_결과를_결정할_수_없다() {
         doThrow(new ForifException(ErrorCode.INSUFFICIENT_PERMISSION))
                 .when(staffAccountService).requirePresidentTeam(USER_ID);
 
         assertDenied(ErrorCode.INSUFFICIENT_PERMISSION, List.of(
-                () -> controller.interviewerRecords(USER_ID, 1, 2),
                 () -> controller.changeStatus(USER_ID, 1, 2, new StatusRequest(StaffInterviewStatus.DONE, null)),
                 () -> controller.finalizeResults(USER_ID, 1),
                 () -> controller.registerPassedApplicants(USER_ID, 1)));

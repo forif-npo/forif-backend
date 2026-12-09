@@ -3,7 +3,6 @@ package org.forif_backend.web.staffrecruitment.dto;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewBoardDetail;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewScheduleDetail.Slot;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewSheetDetail;
-import org.forif_backend.application.staffrecruitment.dto.StaffInterviewerRecordDetail;
 import org.forif_backend.application.staffrecruitment.dto.StaffRegistrationResult;
 import org.forif_backend.domain.staffrecruitment.StaffInterviewStatus;
 
@@ -112,32 +111,6 @@ public final class StaffInterviewResponses {
     }
 
     public record AssignableDepartmentResponse(Integer departmentId, String departmentName) {
-    }
-
-    public record InterviewerAnswerResponse(Integer questionId, String answer) {
-    }
-
-    public record InterviewerExtraAnswerResponse(Integer extraQuestionId, String answer) {
-    }
-
-    /** 면접관 한 명의 답변. 질문 내용은 기록지의 질문 ID로 찾는다. */
-    public record InterviewerRecordResponse(
-            Long interviewerId,
-            String interviewerName,
-            List<InterviewerAnswerResponse> answers,
-            List<InterviewerExtraAnswerResponse> extraAnswers
-    ) {
-        public static InterviewerRecordResponse from(StaffInterviewerRecordDetail detail) {
-            return new InterviewerRecordResponse(
-                    detail.interviewerId(),
-                    detail.interviewerName(),
-                    detail.answers().stream()
-                            .map(item -> new InterviewerAnswerResponse(item.questionId(), item.answer()))
-                            .toList(),
-                    detail.extraAnswers().stream()
-                            .map(item -> new InterviewerExtraAnswerResponse(item.extraQuestionId(), item.answer()))
-                            .toList());
-        }
     }
 
     /** 합격자 운영진 등록 결과. 이름 목록은 지원서에 적힌 이름이다. */

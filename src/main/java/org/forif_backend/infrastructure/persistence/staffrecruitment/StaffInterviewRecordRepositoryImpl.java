@@ -32,11 +32,6 @@ public class StaffInterviewRecordRepositoryImpl implements StaffInterviewRecordR
     }
 
     @Override
-    public List<StaffInterviewAnswer> findAnswersWithInterviewer(Integer applicationId) {
-        return answerJpaRepository.findAllWithInterviewer(applicationId);
-    }
-
-    @Override
     public List<StaffInterviewAnswer> findAnswersByInterviewer(Integer applicationId, Long interviewerId) {
         return answerJpaRepository.findAllByInterviewer(applicationId, interviewerId);
     }
@@ -79,11 +74,6 @@ public class StaffInterviewRecordRepositoryImpl implements StaffInterviewRecordR
     @Override
     public void deleteExtraQuestion(StaffInterviewExtraQuestion extraQuestion) {
         extraQuestionJpaRepository.delete(extraQuestion);
-    }
-
-    @Override
-    public List<StaffInterviewExtraAnswer> findExtraAnswersWithInterviewer(Integer applicationId) {
-        return extraAnswerJpaRepository.findAllWithInterviewer(applicationId);
     }
 
     @Override
