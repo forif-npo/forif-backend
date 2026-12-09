@@ -70,7 +70,8 @@ public class StaffInterviewBoardService {
                 .toList();
 
         return new StaffInterviewBoardDetail(slotMinutes(recruitmentId), cards,
-                recruitment.getInterviewResultsFinalizedAt() != null);
+                recruitment.getInterviewResultsFinalizedAt() != null,
+                recruitment.isStaffRegistrationCompleted());
     }
 
     /** 모든 지원자의 합격·불합격이 정해진 뒤 면접 결과를 확정한다. */
@@ -89,7 +90,8 @@ public class StaffInterviewBoardService {
             }
             recruitment.finalizeInterviewResults(LocalDateTime.now());
         }
-        return new StaffInterviewBoardDetail(board.slotMinutes(), board.cards(), true);
+        return new StaffInterviewBoardDetail(board.slotMinutes(), board.cards(), true,
+                board.staffRegistrationCompleted());
     }
 
     @Transactional(readOnly = true)

@@ -6,13 +6,14 @@ import org.forif_backend.domain.staffrecruitment.StaffInterviewStatus;
 import java.util.List;
 
 /**
- * 면접 관리 보드. 면접 전·면접 완료·합격·불합격 네 칸에 지원자 카드를 놓는다.
+ * 면접 관리 보드. 면접 결과와 운영진 등록 완료 상태를 포함한다.
  * 면접 길이는 slotMinutes이고, 면접 일정이 없는 회차면 null이다.
  */
 public record StaffInterviewBoardDetail(
         Integer slotMinutes,
         List<Card> cards,
-        boolean resultsFinalized
+        boolean resultsFinalized,
+        boolean staffRegistrationCompleted
 ) {
 
     public record Card(

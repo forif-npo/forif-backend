@@ -41,14 +41,15 @@ public final class StaffInterviewResponses {
         }
     }
 
-    public record BoardResponse(Integer slotMinutes, List<CardResponse> cards, boolean resultsFinalized) {
+    public record BoardResponse(Integer slotMinutes, List<CardResponse> cards, boolean resultsFinalized,
+                                boolean staffRegistrationCompleted) {
         public static BoardResponse from(StaffInterviewBoardDetail detail) {
             return new BoardResponse(detail.slotMinutes(), detail.cards().stream()
                     .map(card -> new CardResponse(card.applicationId(), card.applicantName(),
                             SlotResponse.from(card.assignedSlot()), card.firstDepartment(),
                             card.secondDepartment(), card.status(),
                             PassedDepartmentResponse.from(card.passedDepartment())))
-                    .toList(), detail.resultsFinalized());
+                    .toList(), detail.resultsFinalized(), detail.staffRegistrationCompleted());
         }
     }
 
@@ -119,11 +120,12 @@ public final class StaffInterviewResponses {
             int actSemester,
             List<String> registered,
             List<String> alreadyMembers,
-            List<String> withdrawn
+            List<String> withdrawn,
+            boolean alreadyCompleted
     ) {
         public static StaffRegistrationResponse from(StaffRegistrationResult result) {
             return new StaffRegistrationResponse(result.actYear(), result.actSemester(),
-                    result.registered(), result.alreadyMembers(), result.withdrawn());
+                    result.registered(), result.alreadyMembers(), result.withdrawn(), result.alreadyCompleted());
         }
     }
 }

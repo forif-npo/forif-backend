@@ -66,7 +66,7 @@ class StaffInterviewStaffRegistrationServiceTest {
         // 지원서는 접수 중에만 낼 수 있어서, 각 테스트가 기록을 만든 뒤 givenRecords로 마감한다.
         recruitment.publish();
 
-        when(staffRecruitmentRepository.findById(RECRUITMENT_ID)).thenReturn(Optional.of(recruitment));
+        when(staffRecruitmentRepository.findByIdForUpdate(RECRUITMENT_ID)).thenReturn(Optional.of(recruitment));
     }
 
     private void givenRecords(StaffInterviewRecord... records) {
@@ -104,7 +104,7 @@ class StaffInterviewStaffRegistrationServiceTest {
     }
 
     @Test
-    void 이미_명단에_있는_합격자는_건너뛰어_여러_번_눌러도_된다() {
+    void 이미_명단에_있는_합격자는_건너뛰고_첫_등록을_완료한다() {
         givenRecords(
                 record(user(10L, "가합격"), "가합격", StaffInterviewStatus.PASSED, sw));
         when(forifTeamRepository.existsByActYearAndActSemesterAndUserId(2027, 1, 10L)).thenReturn(true);
@@ -114,6 +114,8 @@ class StaffInterviewStaffRegistrationServiceTest {
         verify(forifTeamService, never()).addFinalizedRecruitmentMember(any(), anyLong(), anyInt(), anyInt(), any());
         assertThat(result.registered()).isEmpty();
         assertThat(result.alreadyMembers()).containsExactly("가합격");
+        assertThat(result.alreadyCompleted()).isFalse();
+        assertThat(recruitment.isStaffRegistrationCompleted()).isTrue();
     }
 
     @Test
@@ -143,7 +145,7 @@ class StaffInterviewStaffRegistrationServiceTest {
         LocalDateTime now = LocalDateTime.now();
         StaffRecruitment open = StaffRecruitment.create(2027, 1, "모집", null, null, now.minusDays(1), now.plusDays(1));
         open.publish();
-        when(staffRecruitmentRepository.findById(RECRUITMENT_ID)).thenReturn(Optional.of(open));
+        when(staffRecruitmentRepository.findByIdForUpdate(RECRUITMENT_ID)).thenReturn(Optional.of(open));
 
         assertThatThrownBy(() -> service.registerPassedApplicants(REQUESTER_ID, RECRUITMENT_ID))
                 .isInstanceOf(ForifException.class)

@@ -11,12 +11,13 @@ import org.forif_backend.domain.user.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
 /**
- * 합격자를 차기 운영진 명단에 한 번에 올린다.
+ * 합격자를 모집 회차의 운영진 명단에 한 번만 올린다.
  *
  * 합격 처리는 면접 보드·지원서 보기에서 바로 하고, 명단 등록은 발표 시점에 맞춰 회장단이
  * 따로 누른다. 명단은 사이트 운영진 소개에 쓰이기 때문이다.
@@ -34,12 +35,12 @@ public class StaffInterviewStaffRegistrationService {
     private final ForifTeamService forifTeamService;
 
     /**
-     * 합격자 중 아직 명단에 없는 사람만 올린다. 여러 번 눌러도 같은 사람이 두 번 오르지 않는다.
+     * 회차의 합격자를 한 번만 명단에 올린다. 이미 완료된 회차의 재요청은 아무 작업도 하지 않는다.
      * 탈퇴해 회원 정보가 없는 합격자는 올릴 수 없어 따로 돌려준다.
      */
     @Transactional
     public StaffRegistrationResult registerPassedApplicants(Long requesterId, Integer recruitmentId) {
-        StaffRecruitment recruitment = staffRecruitmentRepository.findById(recruitmentId)
+        StaffRecruitment recruitment = staffRecruitmentRepository.findByIdForUpdate(recruitmentId)
                 .orElseThrow(() -> new ForifException(ErrorCode.STAFF_RECRUITMENT_NOT_FOUND));
         if (recruitment.getStatus() != StaffRecruitmentStatus.CLOSED) {
             throw new ForifException(ErrorCode.STAFF_RECRUITMENT_INVALID_STATUS);
@@ -60,6 +61,10 @@ public class StaffInterviewStaffRegistrationService {
         int year = recruitment.getActYear();
         int semester = recruitment.getActSemester();
 
+        if (recruitment.isStaffRegistrationCompleted()) {
+            return new StaffRegistrationResult(year, semester, List.of(), List.of(), List.of(), true);
+        }
+
         for (StaffInterviewRecord record : passed) {
             StaffApplication application = record.getApplication();
             User applicant = application.getApplicant();
@@ -75,7 +80,8 @@ public class StaffInterviewStaffRegistrationService {
                     clubDepartmentName(record.getPassedDepartment()));
             registered.add(application.getApplicantName());
         }
-        return new StaffRegistrationResult(year, semester, registered, alreadyMembers, withdrawn);
+        recruitment.markStaffRegistrationCompleted(LocalDateTime.now());
+        return new StaffRegistrationResult(year, semester, registered, alreadyMembers, withdrawn, false);
     }
 
     /** 모집 부서가 동아리 부서와 이어져 있으면 그 이름을, 아니면 모집 부서 이름을 쓴다. */
