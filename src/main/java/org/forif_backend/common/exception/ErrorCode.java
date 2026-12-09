@@ -61,6 +61,7 @@ public enum ErrorCode {
     HACKATHON_INVALID_EVALUATION_SCORE(HttpStatus.BAD_REQUEST, "FOR062-400", "평가 점수가 유효하지 않습니다."),
     HACKATHON_EVALUATION_CRITERIA_REQUIRED(HttpStatus.BAD_REQUEST, "FOR063-400", "평가 기준이 필요합니다."),
     HACKATHON_EVALUATION_CRITERION_HAS_SCORES(HttpStatus.BAD_REQUEST, "FOR075-400", "이미 평가에 사용된 기준은 삭제할 수 없습니다."),
+    HACKATHON_EVALUATION_CRITERION_TYPE_LOCKED(HttpStatus.CONFLICT, "FOR178-409", "평가 점수가 등록된 기준의 대회 유형은 변경할 수 없습니다."),
     HACKATHON_REGISTRATION_CLOSED(HttpStatus.BAD_REQUEST, "FOR078-400", "해커톤 참가 모집 기간이 아닙니다."),
     HACKATHON_INVALID_TECH_STACK(HttpStatus.BAD_REQUEST, "FOR079-400", "해커톤 기술 태그가 유효하지 않습니다."),
 
