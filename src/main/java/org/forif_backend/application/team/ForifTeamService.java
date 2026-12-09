@@ -73,7 +73,7 @@ public class ForifTeamService {
         int year = actYear != null ? actYear : active.actYear();
         int semester = actSemester != null ? actSemester : active.actSemester();
 
-        validateLeadershipChange(requesterId, year, semester, userId, null, userTitle);
+        validateLeadershipChange(requesterId, year, semester, userId, null, userTitle, null, clubDepartment);
         if (forifTeamRepository.existsByActYearAndActSemesterAndUserId(year, semester, userId)) {
             throw new ForifException(ErrorCode.FORIF_TEAM_MEMBER_ALREADY_EXISTS);
         }
@@ -96,7 +96,8 @@ public class ForifTeamService {
 
         if (staffAccountService.isPresidentTeam(requesterId)) {
             validateLeadershipChange(requesterId, forifTeam.getActYear(), forifTeam.getActSemester(),
-                    forifTeam.getUser().getId(), forifTeam.getUserTitle(), userTitle);
+                    forifTeam.getUser().getId(), forifTeam.getUserTitle(), userTitle,
+                    forifTeam.getClubDepartment(), clubDepartment);
             forifTeam.update(userTitle, clubDepartment, introTag, selfIntro, graduateYear);
             if (clubDepartment != null) {
                 forifTeam.assignClubDepartment(clubDepartment.isBlank()
@@ -135,19 +136,37 @@ public class ForifTeamService {
     }
 
     private void validateLeadershipChange(Long requesterId, int year, int semester, Long userId,
-                                          String previousTitle, String requestedTitle) {
-        if (requestedTitle == null || Objects.equals(previousTitle, requestedTitle)) return;
-        if (!isLeadershipTitle(previousTitle) && !isLeadershipTitle(requestedTitle)) return;
+                                          String previousTitle, String requestedTitle,
+                                          String previousDepartment, String requestedDepartment) {
+        String targetTitle = requestedTitle != null ? requestedTitle : previousTitle;
+        String targetDepartment = requestedDepartment != null ? requestedDepartment : previousDepartment;
+        boolean titleChanged = requestedTitle != null && !Objects.equals(previousTitle, requestedTitle);
 
-        staffAccountService.requireIncumbentPresident(requesterId);
-        if (isLeadershipTitle(requestedTitle)) {
-            if (!staffAccountService.isAdminAccount(userId)) {
-                throw new ForifException(ErrorCode.STAFF_NOT_FOUND);
+        if (titleChanged && (isLeadershipTitle(previousTitle) || isLeadershipTitle(requestedTitle))) {
+            staffAccountService.requireIncumbentPresident(requesterId);
+            if (isLeadershipTitle(requestedTitle)) {
+                if (!staffAccountService.isAdminAccount(userId)) {
+                    throw new ForifException(ErrorCode.STAFF_NOT_FOUND);
+                }
+                boolean duplicate = forifTeamRepository.findByYearAndSemester(year, semester).stream()
+                        .anyMatch(member -> requestedTitle.equals(member.getUserTitle())
+                                && !userId.equals(member.getUser().getId()));
+                if (duplicate) throw new ForifException(ErrorCode.FORIF_TEAM_LEADERSHIP_ALREADY_EXISTS);
             }
+        }
+
+        boolean teamLeaderAssignmentChanged = "팀장".equals(targetTitle)
+                && (titleChanged || !Objects.equals(
+                        ClubDepartmentService.normalizeName(previousDepartment),
+                        ClubDepartmentService.normalizeName(targetDepartment)));
+        String normalizedDepartment = ClubDepartmentService.normalizeName(targetDepartment);
+        if (teamLeaderAssignmentChanged && normalizedDepartment != null && !normalizedDepartment.isBlank()) {
             boolean duplicate = forifTeamRepository.findByYearAndSemester(year, semester).stream()
-                    .anyMatch(member -> requestedTitle.equals(member.getUserTitle())
-                            && !userId.equals(member.getUser().getId()));
-            if (duplicate) throw new ForifException(ErrorCode.FORIF_TEAM_LEADERSHIP_ALREADY_EXISTS);
+                    .anyMatch(member -> "팀장".equals(member.getUserTitle())
+                            && !userId.equals(member.getUser().getId())
+                            && normalizedDepartment.equals(
+                                    ClubDepartmentService.normalizeName(member.getClubDepartment())));
+            if (duplicate) throw new ForifException(ErrorCode.FORIF_TEAM_DEPARTMENT_LEADER_ALREADY_EXISTS);
         }
     }
 
