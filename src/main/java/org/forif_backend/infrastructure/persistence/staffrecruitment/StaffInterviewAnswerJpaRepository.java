@@ -12,13 +12,6 @@ public interface StaffInterviewAnswerJpaRepository extends JpaRepository<StaffIn
 
     @Query("""
             SELECT a FROM StaffInterviewAnswer a
-            JOIN FETCH a.interviewer
-            WHERE a.application.id = :applicationId
-            """)
-    List<StaffInterviewAnswer> findAllWithInterviewer(@Param("applicationId") Integer applicationId);
-
-    @Query("""
-            SELECT a FROM StaffInterviewAnswer a
             WHERE a.application.id = :applicationId AND a.interviewer.id = :interviewerId
             """)
     List<StaffInterviewAnswer> findAllByInterviewer(@Param("applicationId") Integer applicationId,

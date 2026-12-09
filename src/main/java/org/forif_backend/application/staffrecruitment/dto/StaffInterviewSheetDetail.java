@@ -22,6 +22,8 @@ public record StaffInterviewSheetDetail(
         List<ExtraQuestion> extraQuestions,
         /** 합격자에게 배정한 부서. 합격이 아니면 null이다. */
         PassedDepartment passedDepartment,
+        /** 이 모집 회차에서 합격자에게 배정할 수 있는 전체 부서. */
+        List<AssignableDepartment> assignableDepartments,
         boolean resultsFinalized
 ) {
 
@@ -36,5 +38,8 @@ public record StaffInterviewSheetDetail(
     }
 
     public record PassedDepartment(Integer departmentId, String departmentName) {
+    }
+
+    public record AssignableDepartment(Integer departmentId, String departmentName) {
     }
 }

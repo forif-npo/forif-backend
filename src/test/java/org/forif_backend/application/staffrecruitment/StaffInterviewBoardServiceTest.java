@@ -3,7 +3,6 @@ package org.forif_backend.application.staffrecruitment;
 import org.forif_backend.application.staff.StaffAccountService;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewBoardDetail;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewSheetDetail;
-import org.forif_backend.application.staffrecruitment.dto.StaffInterviewerRecordDetail;
 import org.forif_backend.common.exception.ErrorCode;
 import org.forif_backend.common.exception.ForifException;
 import org.forif_backend.domain.staffrecruitment.*;
@@ -206,11 +205,13 @@ class StaffInterviewBoardServiceTest {
     }
 
     @Test
-    void 지원하지_않은_부서로는_합격시킬_수_없다() {
-        assertThatThrownBy(() -> staffInterviewBoardService.changeStatus(
-                PRESIDENT_ID, RECRUITMENT_ID, APPLICATION_ID, StaffInterviewStatus.PASSED, DESIGN))
-                .isInstanceOf(ForifException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_INPUT);
+    void 지원자가_고르지_않은_모집_부서에도_합격시킬_수_있다() {
+        staffInterviewBoardService.changeStatus(
+                PRESIDENT_ID, RECRUITMENT_ID, APPLICATION_ID, StaffInterviewStatus.PASSED, DESIGN);
+
+        ArgumentCaptor<StaffInterviewRecord> saved = ArgumentCaptor.forClass(StaffInterviewRecord.class);
+        verify(staffInterviewRecordRepository).saveRecord(saved.capture());
+        assertThat(saved.getValue().getPassedDepartment().getId()).isEqualTo(DESIGN);
     }
 
     @Test
@@ -362,23 +363,6 @@ class StaffInterviewBoardServiceTest {
         staffInterviewBoardService.deleteExtraQuestion(PRESIDENT_ID, RECRUITMENT_ID, APPLICATION_ID, 5);
         verify(staffInterviewRecordRepository).deleteExtraAnswer(own);
         verify(staffInterviewRecordRepository).deleteExtraQuestion(extra);
-    }
-
-    @Test
-    void 비교는_면접관별로_답변을_묶는다() {
-        StaffInterviewExtraQuestion extra = extraQuestion(president);
-        when(staffInterviewRecordRepository.findAnswersWithInterviewer(APPLICATION_ID)).thenReturn(List.of(
-                StaffInterviewAnswer.create(application, common, reviewer, "면접관 기록"),
-                StaffInterviewAnswer.create(application, common, president, "회장 기록")));
-        when(staffInterviewRecordRepository.findExtraAnswersWithInterviewer(APPLICATION_ID)).thenReturn(List.of(
-                StaffInterviewExtraAnswer.create(extra, reviewer, "면접관 기타")));
-
-        assertThat(staffInterviewBoardService.getInterviewerRecords(RECRUITMENT_ID, APPLICATION_ID)).containsExactly(
-                new StaffInterviewerRecordDetail(PRESIDENT_ID, "가회장",
-                        List.of(new StaffInterviewerRecordDetail.Answer(1, "회장 기록")), List.of()),
-                new StaffInterviewerRecordDetail(REVIEWER_ID, "나면접관",
-                        List.of(new StaffInterviewerRecordDetail.Answer(1, "면접관 기록")),
-                        List.of(new StaffInterviewerRecordDetail.ExtraAnswer(5, "면접관 기타"))));
     }
 
     private StaffInterviewExtraQuestion extraQuestion(User creator) {

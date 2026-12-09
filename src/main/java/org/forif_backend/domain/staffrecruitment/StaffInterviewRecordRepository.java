@@ -12,9 +12,6 @@ public interface StaffInterviewRecordRepository {
 
     StaffInterviewRecord saveRecord(StaffInterviewRecord record);
 
-    /** 회장단 비교용. 작성자를 모르는 답변은 빼고 면접관과 함께 읽는다. */
-    List<StaffInterviewAnswer> findAnswersWithInterviewer(Integer applicationId);
-
     List<StaffInterviewAnswer> findAnswersByInterviewer(Integer applicationId, Long interviewerId);
 
     Optional<StaffInterviewAnswer> findAnswer(Integer applicationId, Integer questionId, Long interviewerId);
@@ -32,9 +29,6 @@ public interface StaffInterviewRecordRepository {
     StaffInterviewExtraQuestion saveExtraQuestion(StaffInterviewExtraQuestion extraQuestion);
 
     void deleteExtraQuestion(StaffInterviewExtraQuestion extraQuestion);
-
-    /** 회장단 비교용. 작성자를 모르는 답변은 빼고 면접관과 함께 읽는다. */
-    List<StaffInterviewExtraAnswer> findExtraAnswersWithInterviewer(Integer applicationId);
 
     List<StaffInterviewExtraAnswer> findExtraAnswersByInterviewer(Integer applicationId, Long interviewerId);
 

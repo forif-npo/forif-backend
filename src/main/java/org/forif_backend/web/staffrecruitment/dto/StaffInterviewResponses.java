@@ -3,7 +3,6 @@ package org.forif_backend.web.staffrecruitment.dto;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewBoardDetail;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewScheduleDetail.Slot;
 import org.forif_backend.application.staffrecruitment.dto.StaffInterviewSheetDetail;
-import org.forif_backend.application.staffrecruitment.dto.StaffInterviewerRecordDetail;
 import org.forif_backend.application.staffrecruitment.dto.StaffRegistrationResult;
 import org.forif_backend.domain.staffrecruitment.StaffInterviewStatus;
 
@@ -42,14 +41,15 @@ public final class StaffInterviewResponses {
         }
     }
 
-    public record BoardResponse(Integer slotMinutes, List<CardResponse> cards, boolean resultsFinalized) {
+    public record BoardResponse(Integer slotMinutes, List<CardResponse> cards, boolean resultsFinalized,
+                                boolean staffRegistrationCompleted) {
         public static BoardResponse from(StaffInterviewBoardDetail detail) {
             return new BoardResponse(detail.slotMinutes(), detail.cards().stream()
                     .map(card -> new CardResponse(card.applicationId(), card.applicantName(),
                             SlotResponse.from(card.assignedSlot()), card.firstDepartment(),
                             card.secondDepartment(), card.status(),
                             PassedDepartmentResponse.from(card.passedDepartment())))
-                    .toList(), detail.resultsFinalized());
+                    .toList(), detail.resultsFinalized(), detail.staffRegistrationCompleted());
         }
     }
 
@@ -74,6 +74,7 @@ public final class StaffInterviewResponses {
             DepartmentQuestionsResponse secondDepartment,
             List<ExtraQuestionResponse> extraQuestions,
             PassedDepartmentResponse passedDepartment,
+            List<AssignableDepartmentResponse> assignableDepartments,
             boolean resultsFinalized
     ) {
         public static SheetResponse from(StaffInterviewSheetDetail detail) {
@@ -91,6 +92,10 @@ public final class StaffInterviewResponses {
                                     extra.answer(), extra.canEdit()))
                             .toList(),
                     PassedDepartmentResponse.from(detail.passedDepartment()),
+                    detail.assignableDepartments().stream()
+                            .map(department -> new AssignableDepartmentResponse(
+                                    department.departmentId(), department.departmentName()))
+                            .toList(),
                     detail.resultsFinalized());
         }
 
@@ -106,30 +111,7 @@ public final class StaffInterviewResponses {
         }
     }
 
-    public record InterviewerAnswerResponse(Integer questionId, String answer) {
-    }
-
-    public record InterviewerExtraAnswerResponse(Integer extraQuestionId, String answer) {
-    }
-
-    /** 면접관 한 명의 답변. 질문 내용은 기록지의 질문 ID로 찾는다. */
-    public record InterviewerRecordResponse(
-            Long interviewerId,
-            String interviewerName,
-            List<InterviewerAnswerResponse> answers,
-            List<InterviewerExtraAnswerResponse> extraAnswers
-    ) {
-        public static InterviewerRecordResponse from(StaffInterviewerRecordDetail detail) {
-            return new InterviewerRecordResponse(
-                    detail.interviewerId(),
-                    detail.interviewerName(),
-                    detail.answers().stream()
-                            .map(item -> new InterviewerAnswerResponse(item.questionId(), item.answer()))
-                            .toList(),
-                    detail.extraAnswers().stream()
-                            .map(item -> new InterviewerExtraAnswerResponse(item.extraQuestionId(), item.answer()))
-                            .toList());
-        }
+    public record AssignableDepartmentResponse(Integer departmentId, String departmentName) {
     }
 
     /** 합격자 운영진 등록 결과. 이름 목록은 지원서에 적힌 이름이다. */
@@ -138,11 +120,12 @@ public final class StaffInterviewResponses {
             int actSemester,
             List<String> registered,
             List<String> alreadyMembers,
-            List<String> withdrawn
+            List<String> withdrawn,
+            boolean alreadyCompleted
     ) {
         public static StaffRegistrationResponse from(StaffRegistrationResult result) {
             return new StaffRegistrationResponse(result.actYear(), result.actSemester(),
-                    result.registered(), result.alreadyMembers(), result.withdrawn());
+                    result.registered(), result.alreadyMembers(), result.withdrawn(), result.alreadyCompleted());
         }
     }
 }
