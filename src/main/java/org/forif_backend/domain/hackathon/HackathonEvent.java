@@ -11,9 +11,7 @@ import java.time.LocalDateTime;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@Table(name = "tb_hackathon_event", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_hackathon_event_round", columnNames = "event_round")
-})
+@Table(name = "tb_hackathon_event")
 public class HackathonEvent extends BaseTimeEntity {
 
     @Id

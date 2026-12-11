@@ -225,7 +225,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     }
 
     @Test
-    @DisplayName("삭제한 해커톤과 같은 학기에 새 회차를 생성할 수 있다")
+    @DisplayName("삭제한 해커톤의 회차를 재사용해 같은 학기에 새 회차를 생성할 수 있다")
     void createHackathonAllowsRecreationAfterSoftDeletion() {
         Long deletedHackathonId = createDefaultHackathon();
         hackathonService.deleteHackathon(deletedHackathonId);
@@ -246,7 +246,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
         )).hackathonId();
 
         assertThat(recreatedHackathonId).isNotEqualTo(deletedHackathonId);
-        assertThat(hackathonService.getHackathon(recreatedHackathonId).eventRound()).isEqualTo(2);
+        assertThat(hackathonService.getHackathon(recreatedHackathonId).eventRound()).isEqualTo(1);
         assertThatThrownBy(() -> hackathonService.getHackathon(deletedHackathonId))
                 .hasMessage(ErrorCode.HACKATHON_NOT_FOUND.getMessage());
     }
@@ -309,6 +309,21 @@ public class HackathonServiceTest extends DefaultMockitoTest {
                 now.plusDays(3),
                 now.plusDays(4)
         ));
+        Long deletedHigherRoundId = hackathonRepository.saveEvent(HackathonEvent.create(
+                2026,
+                2,
+                21,
+                "삭제된 임시 해커톤",
+                "설명",
+                "장소",
+                now.minusDays(2),
+                now.plusDays(1),
+                now.plusDays(1),
+                now.plusDays(2),
+                now.plusDays(3),
+                now.plusDays(4)
+        )).getId();
+        hackathonService.deleteHackathon(deletedHigherRoundId);
 
         Long hackathonId = hackathonService.createHackathon(new CreateHackathonRequest(
                 2026,
