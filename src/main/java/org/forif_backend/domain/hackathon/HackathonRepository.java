@@ -78,6 +78,10 @@ public interface HackathonRepository {
 
     HackathonEvaluationCriterion saveCriterion(HackathonEvaluationCriterion criterion);
 
+    void flushCriteria();
+
+    void flushAwards();
+
     Optional<HackathonEvaluationCriterion> findCriterion(Long hackathonId, Long criterionId);
 
     List<HackathonEvaluationCriterion> findCriteria(Long hackathonId);
@@ -87,6 +91,8 @@ public interface HackathonRepository {
     void deleteCriterion(HackathonEvaluationCriterion criterion);
 
     boolean existsEvaluationScoreByCriterionId(Long criterionId);
+
+    boolean existsEvaluationScoreAboveByCriterionId(Long criterionId, int score);
 
     HackathonEvaluation saveEvaluation(HackathonEvaluation evaluation);
 
