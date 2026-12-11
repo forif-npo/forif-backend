@@ -11,5 +11,7 @@ public interface HackathonEvaluationScoreJpaRepository extends JpaRepository<Hac
 
     boolean existsByCriterionId(Long criterionId);
 
+    boolean existsByCriterionIdAndScoreGreaterThan(Long criterionId, int score);
+
     List<HackathonEvaluationScore> findByEvaluationIdIn(List<Long> evaluationIds);
 }
