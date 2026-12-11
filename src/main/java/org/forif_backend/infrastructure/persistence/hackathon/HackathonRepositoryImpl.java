@@ -212,6 +212,16 @@ public class HackathonRepositoryImpl implements HackathonRepository {
     }
 
     @Override
+    public void flushCriteria() {
+        criterionJpaRepository.flush();
+    }
+
+    @Override
+    public void flushAwards() {
+        awardJpaRepository.flush();
+    }
+
+    @Override
     public Optional<HackathonEvaluationCriterion> findCriterion(Long hackathonId, Long criterionId) {
         return criterionJpaRepository.findByHackathonIdAndId(hackathonId, criterionId);
     }

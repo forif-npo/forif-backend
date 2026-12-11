@@ -78,6 +78,10 @@ public interface HackathonRepository {
 
     HackathonEvaluationCriterion saveCriterion(HackathonEvaluationCriterion criterion);
 
+    void flushCriteria();
+
+    void flushAwards();
+
     Optional<HackathonEvaluationCriterion> findCriterion(Long hackathonId, Long criterionId);
 
     List<HackathonEvaluationCriterion> findCriteria(Long hackathonId);

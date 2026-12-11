@@ -19,6 +19,7 @@ import org.forif_backend.domain.user.UserRepository;
 import org.forif_backend.web.hackathon.dto.ParticipantResponse.ParticipantStudyResponse;
 import org.forif_backend.web.hackathon.dto.ParticipantResponse.ParticipantStudyRole;
 import org.forif_backend.web.hackathon.dto.*;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -564,7 +565,13 @@ public class HackathonService {
                 request.weight() != null ? request.weight() : DEFAULT_WEIGHT,
                 request.displayOrder()
         );
-        return CriterionResponse.from(hackathonRepository.saveCriterion(criterion));
+        try {
+            HackathonEvaluationCriterion saved = hackathonRepository.saveCriterion(criterion);
+            hackathonRepository.flushCriteria();
+            return CriterionResponse.from(saved);
+        } catch (DataIntegrityViolationException e) {
+            throw duplicateCriterionException(e);
+        }
     }
 
     @Transactional
@@ -587,7 +594,23 @@ public class HackathonService {
         );
         criterion.update(request.competitionType(), request.name(), request.description(), request.maxScore(),
                 request.weight(), request.displayOrder());
+        try {
+            hackathonRepository.flushCriteria();
+        } catch (DataIntegrityViolationException e) {
+            throw duplicateCriterionException(e);
+        }
         return CriterionResponse.from(criterion);
+    }
+
+    private ForifException duplicateCriterionException(DataIntegrityViolationException exception) {
+        String constraintName = findConstraintName(exception);
+        if ("uk_hackathon_criterion_type_name".equalsIgnoreCase(constraintName)) {
+            return new ForifException(ErrorCode.HACKATHON_EVALUATION_CRITERION_NAME_DUPLICATED);
+        }
+        if ("uk_hackathon_criterion_type_order".equalsIgnoreCase(constraintName)) {
+            return new ForifException(ErrorCode.HACKATHON_EVALUATION_CRITERION_ORDER_DUPLICATED);
+        }
+        throw exception;
     }
 
     // DB 유니크 제약 위반이 일반 충돌 메시지로 나가지 않도록 미리 확인한다.
@@ -690,7 +713,13 @@ public class HackathonService {
         HackathonTeam team = getTeamOrThrow(hackathonId, request.hackathonTeamId());
         validateAwardUnique(hackathonId, null, team.getId(), request.awardName());
         HackathonAward award = HackathonAward.create(event, team, request.awardName(), request.awardRank());
-        return AwardResponse.from(hackathonRepository.saveAward(award));
+        try {
+            HackathonAward saved = hackathonRepository.saveAward(award);
+            hackathonRepository.flushAwards();
+            return AwardResponse.from(saved);
+        } catch (DataIntegrityViolationException e) {
+            throw duplicateAwardException(e);
+        }
     }
 
     @Transactional
@@ -699,7 +728,28 @@ public class HackathonService {
         validateAwardUnique(hackathonId, awardId, award.getTeam().getId(),
                 request.awardName() != null ? request.awardName() : award.getAwardName());
         award.update(request.awardName(), request.awardRank());
+        try {
+            hackathonRepository.flushAwards();
+        } catch (DataIntegrityViolationException e) {
+            throw duplicateAwardException(e);
+        }
         return AwardResponse.from(award);
+    }
+
+    private ForifException duplicateAwardException(DataIntegrityViolationException exception) {
+        if ("UKi6778ojh5y56nb1juva47mnt9".equalsIgnoreCase(findConstraintName(exception))) {
+            return new ForifException(ErrorCode.HACKATHON_AWARD_ALREADY_EXISTS);
+        }
+        throw exception;
+    }
+
+    private String findConstraintName(Throwable exception) {
+        for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation) {
+                return violation.getConstraintName();
+            }
+        }
+        return null;
     }
 
     private void validateAwardUnique(Long hackathonId, Long excludeAwardId, Long teamId, String awardName) {
