@@ -88,6 +88,8 @@ public interface HackathonRepository {
 
     boolean existsEvaluationScoreByCriterionId(Long criterionId);
 
+    boolean existsEvaluationScoreAboveByCriterionId(Long criterionId, int score);
+
     HackathonEvaluation saveEvaluation(HackathonEvaluation evaluation);
 
     Optional<HackathonEvaluation> findEvaluation(Long hackathonId, Long teamId, Long evaluatorId);

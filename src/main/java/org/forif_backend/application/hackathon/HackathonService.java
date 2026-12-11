@@ -554,6 +554,7 @@ public class HackathonService {
     @Transactional
     public CriterionResponse createCriterion(Long hackathonId, CriterionRequest request) {
         HackathonEvent event = getEvent(hackathonId);
+        validateCriterionUnique(hackathonId, null, request.competitionType(), request.name(), request.displayOrder());
         HackathonEvaluationCriterion criterion = HackathonEvaluationCriterion.create(
                 event,
                 request.competitionType(),
@@ -573,9 +574,34 @@ public class HackathonService {
                 && hackathonRepository.existsEvaluationScoreByCriterionId(criterionId)) {
             throw new ForifException(ErrorCode.HACKATHON_EVALUATION_CRITERION_TYPE_LOCKED);
         }
+        if (request.maxScore() != null && request.maxScore() < criterion.getMaxScore()
+                && hackathonRepository.existsEvaluationScoreAboveByCriterionId(criterionId, request.maxScore())) {
+            throw new ForifException(ErrorCode.HACKATHON_EVALUATION_CRITERION_MAX_SCORE_LOCKED);
+        }
+        validateCriterionUnique(
+                hackathonId,
+                criterionId,
+                request.competitionType() != null ? request.competitionType() : criterion.getCompetitionType(),
+                request.name() != null ? request.name() : criterion.getName(),
+                request.displayOrder() != null ? request.displayOrder() : criterion.getDisplayOrder()
+        );
         criterion.update(request.competitionType(), request.name(), request.description(), request.maxScore(),
                 request.weight(), request.displayOrder());
         return CriterionResponse.from(criterion);
+    }
+
+    // DB 유니크 제약 위반이 일반 충돌 메시지로 나가지 않도록 미리 확인한다.
+    private void validateCriterionUnique(Long hackathonId, Long excludeCriterionId, CompetitionType competitionType,
+                                         String name, Integer displayOrder) {
+        List<HackathonEvaluationCriterion> others = hackathonRepository.findCriteria(hackathonId, competitionType).stream()
+                .filter(criterion -> !criterion.getId().equals(excludeCriterionId))
+                .toList();
+        if (others.stream().anyMatch(criterion -> criterion.getName().equals(name))) {
+            throw new ForifException(ErrorCode.HACKATHON_EVALUATION_CRITERION_NAME_DUPLICATED);
+        }
+        if (displayOrder != null && others.stream().anyMatch(criterion -> criterion.getDisplayOrder() == displayOrder)) {
+            throw new ForifException(ErrorCode.HACKATHON_EVALUATION_CRITERION_ORDER_DUPLICATED);
+        }
     }
 
     @Transactional
@@ -662,6 +688,7 @@ public class HackathonService {
     public AwardResponse createAward(Long hackathonId, AwardRequest request) {
         HackathonEvent event = getEvent(hackathonId);
         HackathonTeam team = getTeamOrThrow(hackathonId, request.hackathonTeamId());
+        validateAwardUnique(hackathonId, null, team.getId(), request.awardName());
         HackathonAward award = HackathonAward.create(event, team, request.awardName(), request.awardRank());
         return AwardResponse.from(hackathonRepository.saveAward(award));
     }
@@ -669,8 +696,20 @@ public class HackathonService {
     @Transactional
     public AwardResponse updateAward(Long hackathonId, Long awardId, AwardRequest request) {
         HackathonAward award = getAwardOrThrow(hackathonId, awardId);
+        validateAwardUnique(hackathonId, awardId, award.getTeam().getId(),
+                request.awardName() != null ? request.awardName() : award.getAwardName());
         award.update(request.awardName(), request.awardRank());
         return AwardResponse.from(award);
+    }
+
+    private void validateAwardUnique(Long hackathonId, Long excludeAwardId, Long teamId, String awardName) {
+        boolean duplicated = hackathonRepository.findAwards(hackathonId).stream()
+                .anyMatch(award -> !award.getId().equals(excludeAwardId)
+                        && award.getTeam().getId().equals(teamId)
+                        && award.getAwardName().equals(awardName));
+        if (duplicated) {
+            throw new ForifException(ErrorCode.HACKATHON_AWARD_ALREADY_EXISTS);
+        }
     }
 
     @Transactional

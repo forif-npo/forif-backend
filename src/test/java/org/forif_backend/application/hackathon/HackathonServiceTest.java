@@ -833,6 +833,48 @@ public class HackathonServiceTest extends DefaultMockitoTest {
                 hackathonId, ideathonTeam.hackathonTeamId(), 1L,
                 new EvaluationRequest(List.of(new EvaluationRequest.Score(ideathonCriterion.criterionId(), 8))));
         assertThat(ideathonEvaluation.totalScore()).isEqualByComparingTo(BigDecimal.valueOf(16));
+
+        assertThatThrownBy(() -> hackathonService.updateCriterion(hackathonId, hackathonCriterion.criterionId(),
+                new CriterionRequest(CompetitionType.HACKATHON, "실현 가능성", null, 7, BigDecimal.ONE, 1)))
+                .hasMessage(ErrorCode.HACKATHON_EVALUATION_CRITERION_MAX_SCORE_LOCKED.getMessage());
+        assertThat(hackathonService.updateCriterion(hackathonId, hackathonCriterion.criterionId(),
+                new CriterionRequest(CompetitionType.HACKATHON, "실현 가능성", null, 8, BigDecimal.ONE, 1)).maxScore())
+                .isEqualTo(8);
+
+        hackathonService.createAward(hackathonId, new AwardRequest(hackathonTeam.hackathonTeamId(), "대상", 1));
+        assertThatThrownBy(() -> hackathonService.createAward(hackathonId,
+                new AwardRequest(hackathonTeam.hackathonTeamId(), "대상", 2)))
+                .hasMessage(ErrorCode.HACKATHON_AWARD_ALREADY_EXISTS.getMessage());
+        AwardResponse ideathonAward = hackathonService.createAward(hackathonId,
+                new AwardRequest(ideathonTeam.hackathonTeamId(), "대상", 1));
+        assertThat(hackathonService.updateAward(hackathonId, ideathonAward.awardId(),
+                new AwardRequest(ideathonTeam.hackathonTeamId(), "대상", 2)).awardRank()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("같은 대회 유형의 평가 기준명과 표시 순서 중복은 구체적인 오류로 막는다")
+    void rejectsDuplicateCriterionNameAndOrderPerCompetitionType() {
+        Long hackathonId = createDefaultHackathon();
+        CriterionResponse creativity = hackathonService.createCriterion(hackathonId,
+                new CriterionRequest(CompetitionType.HACKATHON, "창의성", null, 10, BigDecimal.ONE, 1));
+        CriterionResponse completeness = hackathonService.createCriterion(hackathonId,
+                new CriterionRequest(CompetitionType.HACKATHON, "완성도", null, 10, BigDecimal.ONE, 2));
+
+        assertThatThrownBy(() -> hackathonService.createCriterion(hackathonId,
+                new CriterionRequest(CompetitionType.HACKATHON, "창의성", null, 10, BigDecimal.ONE, 3)))
+                .hasMessage(ErrorCode.HACKATHON_EVALUATION_CRITERION_NAME_DUPLICATED.getMessage());
+        assertThatThrownBy(() -> hackathonService.createCriterion(hackathonId,
+                new CriterionRequest(CompetitionType.HACKATHON, "발표", null, 10, BigDecimal.ONE, 1)))
+                .hasMessage(ErrorCode.HACKATHON_EVALUATION_CRITERION_ORDER_DUPLICATED.getMessage());
+        assertThatThrownBy(() -> hackathonService.updateCriterion(hackathonId, completeness.criterionId(),
+                new CriterionRequest(CompetitionType.HACKATHON, "창의성", null, 10, BigDecimal.ONE, 2)))
+                .hasMessage(ErrorCode.HACKATHON_EVALUATION_CRITERION_NAME_DUPLICATED.getMessage());
+
+        hackathonService.updateCriterion(hackathonId, creativity.criterionId(),
+                new CriterionRequest(CompetitionType.HACKATHON, "창의성", "설명 추가", 10, BigDecimal.ONE, 1));
+        hackathonService.createCriterion(hackathonId,
+                new CriterionRequest(CompetitionType.IDEATHON, "창의성", null, 10, BigDecimal.ONE, 1));
+        assertThat(hackathonService.getCriteria(hackathonId)).hasSize(3);
     }
 
     private SubmissionResponse createSubmission(Long hackathonId, TeamResponse team, Long userId, String projectName) {

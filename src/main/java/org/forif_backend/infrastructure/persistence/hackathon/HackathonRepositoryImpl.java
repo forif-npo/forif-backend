@@ -238,6 +238,11 @@ public class HackathonRepositoryImpl implements HackathonRepository {
     }
 
     @Override
+    public boolean existsEvaluationScoreAboveByCriterionId(Long criterionId, int score) {
+        return evaluationScoreJpaRepository.existsByCriterionIdAndScoreGreaterThan(criterionId, score);
+    }
+
+    @Override
     public HackathonEvaluation saveEvaluation(HackathonEvaluation evaluation) {
         return evaluationJpaRepository.saveAndFlush(evaluation);
     }
