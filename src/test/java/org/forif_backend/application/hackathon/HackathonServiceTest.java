@@ -200,7 +200,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     void createHackathonPreparesUploadDirectory() {
         createDefaultHackathon();
 
-        verify(filePort).createDirectory("hackathons/2025-2");
+        verify(filePort).createDirectory("hackathons/2026-2");
     }
 
     @Test
@@ -210,7 +210,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
         LocalDateTime now = LocalDateTime.now();
 
         assertThatThrownBy(() -> hackathonService.createHackathon(new CreateHackathonRequest(
-                2025,
+                2026,
                 2,
                 "FORIF 아이디어톤",
                 "설명",
@@ -232,7 +232,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
         LocalDateTime now = LocalDateTime.now();
 
         Long recreatedHackathonId = hackathonService.createHackathon(new CreateHackathonRequest(
-                2025,
+                2026,
                 2,
                 "수정된 FORIF 해커톤",
                 "설명",
@@ -261,22 +261,26 @@ public class HackathonServiceTest extends DefaultMockitoTest {
         Long hackathonId = createDefaultHackathon();
         hackathonService.registerParticipant(hackathonId, 1L);
 
-        assertThat(hackathonRepository.findRegisteredUserIdsBySemester(2025, 2)).containsExactly(1L);
+        assertThat(hackathonRepository.findRegisteredUserIdsBySemester(2026, 2)).containsExactly(1L);
 
         hackathonService.deleteHackathon(hackathonId);
 
-        assertThat(hackathonRepository.findRegisteredUserIdsBySemester(2025, 2)).isEmpty();
+        assertThat(hackathonRepository.findRegisteredUserIdsBySemester(2026, 2)).isEmpty();
     }
 
     @Test
     @DisplayName("새 대회에는 기존 최대 회차보다 1 큰 회차가 자동으로 부여된다")
     void createHackathonAssignsNextEventRound() {
-        createDefaultHackathon();
         LocalDateTime now = LocalDateTime.now();
+        hackathonRepository.saveEvent(HackathonEvent.create(
+                2025, 2, 1, "기존 해커톤", "설명", "장소",
+                now.minusDays(2), now.plusDays(1), now.plusDays(1), now.plusDays(2),
+                now.plusDays(3), now.plusDays(4)
+        ));
 
         Long hackathonId = hackathonService.createHackathon(new CreateHackathonRequest(
                 2026,
-                1,
+                2,
                 "FORIF 아이디어톤",
                 "설명",
                 "장소",
@@ -327,7 +331,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
 
         Long hackathonId = hackathonService.createHackathon(new CreateHackathonRequest(
                 2026,
-                1,
+                2,
                 "FORIF 아이디어톤",
                 "설명",
                 "장소",
@@ -362,7 +366,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
         LocalDateTime now = LocalDateTime.now();
         Long hackathonId = hackathonService.createHackathon(new CreateHackathonRequest(
                 2026,
-                1,
+                2,
                 "자동 전환 해커톤",
                 "설명",
                 "장소",
@@ -386,7 +390,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
         LocalDateTime now = LocalDateTime.now();
         Long hackathonId = hackathonService.createHackathon(new CreateHackathonRequest(
                 2026,
-                1,
+                2,
                 "심사 전환 해커톤",
                 "설명",
                 "장소",
@@ -720,20 +724,24 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     @Test
     @DisplayName("해커톤 기수와 학기는 정확한 형식으로만 검색한다")
     void getHackathonsSearchesEventRoundAndSemesterExactly() {
-        Long firstRound = createDefaultHackathon(); // 2025-2, 1기
         LocalDateTime now = LocalDateTime.now();
-        Long secondRound = hackathonService.createHackathon(new CreateHackathonRequest(
-                2026, 1, "봄 해커톤", "설명", "캠퍼스",
+        Long firstRound = hackathonRepository.saveEvent(HackathonEvent.create(
+                2025, 2, 1, "봄 해커톤", "설명", "캠퍼스",
                 now.minusDays(2), now.plusDays(1), now.plusDays(1), now.plusDays(2),
                 now.plusDays(3), now.plusDays(4)
-        )).hackathonId();
+        )).getId();
+        Long secondRound = hackathonRepository.saveEvent(HackathonEvent.create(
+                2026, 1, 2, "여름 해커톤", "설명", "캠퍼스",
+                now.minusDays(2), now.plusDays(1), now.plusDays(1), now.plusDays(2),
+                now.plusDays(3), now.plusDays(4)
+        )).getId();
         Long thirdRound = hackathonService.createHackathon(new CreateHackathonRequest(
-                2026, 2, "여름 해커톤", "설명", "운동장",
+                2026, 2, "가을 해커톤", "설명", "운동장",
                 now.minusDays(2), now.plusDays(1), now.plusDays(1), now.plusDays(2),
                 now.plusDays(3), now.plusDays(4)
         )).hackathonId();
         hackathonRepository.saveEvent(HackathonEvent.create(
-                2027, 1, 10, "가을 해커톤", "설명", "강의실",
+                2027, 1, 10, "겨울 해커톤", "설명", "강의실",
                 now.minusDays(2), now.plusDays(1), now.plusDays(1), now.plusDays(2),
                 now.plusDays(3), now.plusDays(4)
         ));
@@ -913,7 +921,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     private Long createDefaultHackathon() {
         LocalDateTime now = LocalDateTime.now();
         return hackathonService.createHackathon(new CreateHackathonRequest(
-                2025,
+                2026,
                 2,
                 "FORIF 해커톤",
                 "설명",
