@@ -54,7 +54,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     @DisplayName("이번 학기 멘토는 study_user에 없어도 해커톤에 참가 등록할 수 있다")
     @Sql({"/sql/user-test-data.sql"})
     @Sql(statements = {
-            "INSERT INTO tb_study (study_id, act_year, act_semester, study_name, primary_mentor_id, primary_mentor_name, study_status, created_at, updated_at) VALUES (1001, 2025, 2, '웹 스터디', 1, '표준성', 'APPROVED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            "INSERT INTO tb_study (study_id, act_year, act_semester, study_name, primary_mentor_id, primary_mentor_name, study_status, created_at, updated_at) VALUES (1001, 2026, 2, '웹 스터디', 1, '표준성', 'APPROVED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
             "INSERT INTO tb_mentor_study (mentor_id, study_id, mentor_num) VALUES (1, 1001, 1)"
     })
     void registerParticipantByCurrentSemesterMentorStudy() {
@@ -69,7 +69,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     @DisplayName("어드민 참가자 목록에서 참가자의 이번 학기 스터디를 함께 조회한다")
     @Sql({"/sql/user-test-data.sql"})
     @Sql(statements = {
-            "INSERT INTO tb_study (study_id, act_year, act_semester, study_name, primary_mentor_id, primary_mentor_name, study_status, created_at, updated_at) VALUES (1001, 2025, 2, '웹 스터디', 1, '표준성', 'APPROVED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            "INSERT INTO tb_study (study_id, act_year, act_semester, study_name, primary_mentor_id, primary_mentor_name, study_status, created_at, updated_at) VALUES (1001, 2026, 2, '웹 스터디', 1, '표준성', 'APPROVED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
             "INSERT INTO tb_mentor_study (mentor_id, study_id, mentor_num) VALUES (1, 1001, 1)"
     })
     void getParticipantsIncludesCurrentSemesterStudies() {
@@ -759,7 +759,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
             // 운영진이 아니라 해당 학기 수강생으로 참가 자격을 얻는다.
             // 운영진(ADMIN) 계정이 있으면 평가자 유형이 ADMIN이 되어
             // 본인 팀 평가 금지 규칙을 검증할 수 없다.
-            "INSERT INTO tb_study (study_id, act_year, act_semester, study_name, primary_mentor_id, primary_mentor_name, study_status, created_at, updated_at) VALUES (2001, 2025, 2, '평가 테스트 스터디', 1, '표준성', 'APPROVED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            "INSERT INTO tb_study (study_id, act_year, act_semester, study_name, primary_mentor_id, primary_mentor_name, study_status, created_at, updated_at) VALUES (2001, 2026, 2, '평가 테스트 스터디', 1, '표준성', 'APPROVED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
             "INSERT INTO tb_study_user (study_id, user_id) VALUES (2001, 2)",
             "INSERT INTO tb_study_user (study_id, user_id) VALUES (2001, 3)"
     })
