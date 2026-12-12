@@ -13,6 +13,8 @@ import org.forif_backend.domain.user.User;
 import org.forif_backend.domain.user.UserApply;
 import org.forif_backend.domain.user.UserApplyStatus;
 import org.forif_backend.domain.user.UserRepository;
+import org.forif_backend.domain.study.QStudy;
+import org.forif_backend.domain.study.QStudyUser;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.support.PageableExecutionUtils;
@@ -234,6 +236,24 @@ public class UserRepositoryImpl implements UserRepository {
     }
 
     @Override
+    public List<User> searchNewUsersByYearSemester(int year, int semester, Long cursor, int size, String search) {
+        QStudyUser previousStudyUser = new QStudyUser("previousStudyUser");
+        QStudy previousStudy = new QStudy("previousStudy");
+        return queryFactory.selectFrom(user).distinct()
+                .join(studyUser).on(studyUser.user.id.eq(user.id))
+                .join(study).on(studyUser.study.id.eq(study.id))
+                .where(study.actYear.eq(year), study.actSemester.eq(semester),
+                        userCursorLt(cursor), userSearchKeyword(search),
+                        JPAExpressions.selectOne().from(previousStudyUser)
+                                .join(previousStudyUser.study, previousStudy)
+                                .where(previousStudyUser.user.eq(user),
+                                        previousStudy.actYear.lt(year).or(previousStudy.actYear.eq(year)
+                                                .and(previousStudy.actSemester.lt(semester))))
+                                .notExists())
+                .orderBy(user.id.desc()).limit(size + 1).fetch();
+    }
+
+    @Override
     public List<User> searchUsersByYearSemesterWithOffset(int year, int semester, int page, int size, String search, List<SortCriteria> sorting) {
         return queryFactory
                 .selectFrom(user).distinct()
@@ -248,6 +268,24 @@ public class UserRepositoryImpl implements UserRepository {
                 .offset((long) page * size)
                 .limit(size)
                 .fetch();
+    }
+
+    @Override
+    public List<User> searchNewUsersByYearSemesterWithOffset(int year, int semester, int page, int size, String search, List<SortCriteria> sorting) {
+        QStudyUser previousStudyUser = new QStudyUser("previousStudyUser");
+        QStudy previousStudy = new QStudy("previousStudy");
+        return queryFactory.selectFrom(user).distinct()
+                .join(studyUser).on(studyUser.user.id.eq(user.id))
+                .join(study).on(studyUser.study.id.eq(study.id))
+                .where(study.actYear.eq(year), study.actSemester.eq(semester),
+                        userSearchKeyword(search),
+                        JPAExpressions.selectOne().from(previousStudyUser)
+                                .join(previousStudyUser.study, previousStudy)
+                                .where(previousStudyUser.user.eq(user),
+                                        previousStudy.actYear.lt(year).or(previousStudy.actYear.eq(year)
+                                                .and(previousStudy.actSemester.lt(semester))))
+                                .notExists())
+                .orderBy(userOrders(sorting)).offset((long) page * size).limit(size).fetch();
     }
 
     private OrderSpecifier<?>[] userOrders(List<SortCriteria> sorting) {
@@ -289,6 +327,24 @@ public class UserRepositoryImpl implements UserRepository {
                         study.actSemester.eq(semester),
                         userSearchKeyword(search)
                 )
+                .fetchOne();
+        return count != null ? count : 0L;
+    }
+
+    @Override
+    public long countNewUsersByYearSemester(int year, int semester, String search) {
+        QStudyUser previousStudyUser = new QStudyUser("previousStudyUser");
+        QStudy previousStudy = new QStudy("previousStudy");
+        Long count = queryFactory.select(user.countDistinct()).from(user)
+                .join(studyUser).on(studyUser.user.id.eq(user.id))
+                .join(study).on(studyUser.study.id.eq(study.id))
+                .where(study.actYear.eq(year), study.actSemester.eq(semester), userSearchKeyword(search),
+                        JPAExpressions.selectOne().from(previousStudyUser)
+                                .join(previousStudyUser.study, previousStudy)
+                                .where(previousStudyUser.user.eq(user),
+                                        previousStudy.actYear.lt(year).or(previousStudy.actYear.eq(year)
+                                                .and(previousStudy.actSemester.lt(semester))))
+                                .notExists())
                 .fetchOne();
         return count != null ? count : 0L;
     }
