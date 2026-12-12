@@ -86,6 +86,37 @@ class UserRepositorySemesterSortTest {
     }
 
     @Test
+    void newMemberFilterExcludesAnyEarlierSemesterButKeepsFutureOnlyHistory() {
+        User newcomer = persistUser(930001L, "신규");
+        User previousSemesterMember = persistUser(930002L, "직전학기 이력");
+        User olderSemesterMember = persistUser(930003L, "과거학기 이력");
+        User futureOnlyMember = persistUser(930004L, "이후학기 이력");
+
+        addMember(newcomer, YEAR, SEMESTER, "현재 스터디 신규");
+        addMember(previousSemesterMember, 2025, 2, "직전 스터디");
+        addMember(previousSemesterMember, YEAR, SEMESTER, "현재 스터디 직전");
+        addMember(olderSemesterMember, 2024, 1, "오래된 스터디");
+        addMember(olderSemesterMember, YEAR, SEMESTER, "현재 스터디 과거");
+        addMember(futureOnlyMember, YEAR, SEMESTER, "현재 스터디 이후");
+        addMember(futureOnlyMember, YEAR, 2, "이후 스터디");
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(userRepository.searchNewUsersByYearSemesterWithOffset(
+                YEAR, SEMESTER, 0, 10, null, List.of()))
+                .extracting(User::getId)
+                .containsExactly(930004L, 930001L);
+        assertThat(userRepository.countNewUsersByYearSemester(YEAR, SEMESTER, null))
+                .isEqualTo(2);
+        assertThat(userRepository.searchNewUsersByYearSemester(YEAR, SEMESTER, null, 1, null))
+                .extracting(User::getId)
+                .containsExactly(930004L, 930001L);
+        assertThat(userRepository.searchNewUsersByYearSemester(YEAR, SEMESTER, 930004L, 1, null))
+                .extracting(User::getId)
+                .containsExactly(930001L);
+    }
+
+    @Test
     void separatesAllApplicantsAndResolvedApplicants() {
         User primaryAccepted = persistUser(920001L, "1순위 합격");
         User secondaryAccepted = persistUser(920002L, "2순위 합격");
@@ -166,7 +197,8 @@ class UserRepositorySemesterSortTest {
     }
 
     private void addMember(User member, int year, int semester, String studyName) {
-        User mentor = persistUser(member.getId() + 100_000L, "멘토" + member.getId());
+        User mentor = persistUser(member.getId() + 1_000_000L + year * 10L + semester,
+                "멘토" + member.getId() + year + semester);
         Study study = Study.createPendingStudy(mentor, year, semester);
         study.setStudyName(studyName);
         study.approve();
