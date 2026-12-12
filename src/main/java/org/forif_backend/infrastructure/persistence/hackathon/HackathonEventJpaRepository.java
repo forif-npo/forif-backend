@@ -10,8 +10,8 @@ import java.util.List;
 
 public interface HackathonEventJpaRepository extends JpaRepository<HackathonEvent, Long> {
 
-    @Query("SELECT COALESCE(MAX(h.eventRound), 0) FROM HackathonEvent h")
-    int findMaxEventRound();
+    @Query("SELECT COALESCE(MAX(h.eventRound), 0) FROM HackathonEvent h WHERE h.deletedAt IS NULL")
+    int findMaxActiveEventRound();
 
     boolean existsByHeldYearAndHeldSemesterAndDeletedAtIsNull(int heldYear, int heldSemester);
 

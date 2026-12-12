@@ -47,6 +47,7 @@ public enum ErrorCode {
     PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "FOR016-400", "비밀번호가 일치하지 않습니다."),
     HACKATHON_INVALID_PERIOD(HttpStatus.BAD_REQUEST, "FOR049-400", "해커톤 일정이 유효하지 않습니다."),
     HACKATHON_INVALID_STATUS(HttpStatus.BAD_REQUEST, "FOR050-400", "현재 해커톤 상태에서 수행할 수 없는 요청입니다."),
+    HACKATHON_SEMESTER_NOT_ACTIVE(HttpStatus.BAD_REQUEST, "FOR184-400", "해커톤은 현재 활동 학기에만 생성할 수 있습니다."),
     HACKATHON_ALREADY_REGISTERED(HttpStatus.BAD_REQUEST, "FOR051-400", "이미 해커톤에 참가 등록했습니다."),
     HACKATHON_PARTICIPANT_REQUIRED(HttpStatus.BAD_REQUEST, "FOR052-400", "해커톤 참가 등록이 필요합니다."),
     HACKATHON_ALREADY_TEAM_MEMBER(HttpStatus.BAD_REQUEST, "FOR053-400", "이미 해커톤 팀에 소속되어 있습니다."),

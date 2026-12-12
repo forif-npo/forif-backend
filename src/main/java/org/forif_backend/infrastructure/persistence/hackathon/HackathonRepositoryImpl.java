@@ -46,7 +46,7 @@ public class HackathonRepositoryImpl implements HackathonRepository {
 
     @Override
     public int findNextEventRound() {
-        return eventJpaRepository.findMaxEventRound() + 1;
+        return eventJpaRepository.findMaxActiveEventRound() + 1;
     }
 
     @Override

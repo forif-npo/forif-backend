@@ -3,6 +3,7 @@ package org.forif_backend.application.hackathon;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.forif_backend.application.file.port.out.FilePort;
+import org.forif_backend.application.semester.SemesterService;
 import org.forif_backend.common.dto.response.CursorPageResponse;
 import org.forif_backend.common.exception.ErrorCode;
 import org.forif_backend.common.exception.ForifException;
@@ -64,9 +65,14 @@ public class HackathonService {
     private final StudyUserRepository studyUserRepository;
     private final StaffAccountRepository staffAccountRepository;
     private final FilePort filePort;
+    private final SemesterService semesterService;
 
     @Transactional
     public HackathonIdResponse createHackathon(CreateHackathonRequest request) {
+        if (!semesterService.getActive().matches(request.heldYear(), request.heldSemester())) {
+            throw new ForifException(ErrorCode.HACKATHON_SEMESTER_NOT_ACTIVE);
+        }
+
         validatePeriod(
                 request.recruitStartsAt(),
                 request.recruitEndsAt(),
