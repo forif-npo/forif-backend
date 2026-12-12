@@ -454,12 +454,25 @@ public class UserService {
      */
     @Transactional(readOnly = true)
     public CursorPageResponse<MemberInfo> getAllMembers(int year, int semester, Long cursor, Integer page, int size, String search, List<SortCriteria> sorting) {
-        long totalElements = userRepository.countUsersByYearSemester(year, semester, search);
+        return getAllMembers(year, semester, cursor, page, size, search, sorting, false);
+    }
+
+    /** 학기별 부원 목록을 신규 부원만 보기 조건과 함께 조회한다. */
+    @Transactional(readOnly = true)
+    public CursorPageResponse<MemberInfo> getAllMembers(int year, int semester, Long cursor, Integer page, int size,
+                                                         String search, List<SortCriteria> sorting, boolean newMemberOnly) {
+        long totalElements = newMemberOnly
+                ? userRepository.countNewUsersByYearSemester(year, semester, search)
+                : userRepository.countUsersByYearSemester(year, semester, search);
 
         CursorPageResponse<User> users = CursorPageResponse.paginate(
                 page, size, totalElements,
-                () -> userRepository.searchUsersByYearSemesterWithOffset(year, semester, page, size, search, sorting),
-                () -> userRepository.searchUsersByYearSemester(year, semester, cursor, size, search),
+                () -> newMemberOnly
+                        ? userRepository.searchNewUsersByYearSemesterWithOffset(year, semester, page, size, search, sorting)
+                        : userRepository.searchUsersByYearSemesterWithOffset(year, semester, page, size, search, sorting),
+                () -> newMemberOnly
+                        ? userRepository.searchNewUsersByYearSemester(year, semester, cursor, size, search)
+                        : userRepository.searchUsersByYearSemester(year, semester, cursor, size, search),
                 user -> user.getId().intValue());
 
         return users.withContent(buildMemberInfos(users.content(), year, semester));

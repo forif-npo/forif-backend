@@ -44,9 +44,12 @@ public interface UserRepository {
     long countUsers(String search);
 
     List<User> searchUsersByYearSemester(int year, int semester, Long cursor, int size, String search);
+    List<User> searchNewUsersByYearSemester(int year, int semester, Long cursor, int size, String search);
     List<User> searchUsersByYearSemesterWithOffset(int year, int semester, int page, int size, String search, List<SortCriteria> sorting);
+    List<User> searchNewUsersByYearSemesterWithOffset(int year, int semester, int page, int size, String search, List<SortCriteria> sorting);
 
     long countUsersByYearSemester(int year, int semester, String search);
+    long countNewUsersByYearSemester(int year, int semester, String search);
 
     List<User> findReturningMembers(int year, int semester, int previousYear, int previousSemester);
 
