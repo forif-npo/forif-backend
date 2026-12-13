@@ -16,8 +16,6 @@ public record HackathonResponse(
         HackathonStatus status,
         LocalDateTime recruitStartsAt,
         LocalDateTime recruitEndsAt,
-        LocalDateTime teamBuildingStartsAt,
-        LocalDateTime teamBuildingEndsAt,
         LocalDateTime startsAt,
         LocalDateTime endsAt
 ) {
@@ -33,8 +31,6 @@ public record HackathonResponse(
                 event.getStatus(),
                 event.getRecruitStartsAt(),
                 event.getRecruitEndsAt(),
-                event.getTeamBuildingStartsAt(),
-                event.getTeamBuildingEndsAt(),
                 event.getStartsAt(),
                 event.getEndsAt()
         );

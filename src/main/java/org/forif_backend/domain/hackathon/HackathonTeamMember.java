@@ -50,6 +50,10 @@ public class HackathonTeamMember extends BaseTimeEntity {
         return create(hackathon, team, user, TeamMemberRole.MEMBER, now);
     }
 
+    public void changeRole(TeamMemberRole role) {
+        this.role = role;
+    }
+
     private static HackathonTeamMember create(HackathonEvent hackathon, HackathonTeam team, User user,
                                               TeamMemberRole role, LocalDateTime now) {
         HackathonTeamMember member = new HackathonTeamMember();

@@ -92,9 +92,10 @@ public class HackathonController {
     @PostMapping("/api/v1/hackathons/{hackathonId}/participants/me")
     public ResponseEntity<ApiResponse<ParticipantResponse>> registerParticipant(
             @PathVariable Long hackathonId,
-            @AuthenticationPrincipal Long userId
+            @AuthenticationPrincipal Long userId,
+            @Valid @RequestBody RegisterParticipantRequest request
     ) {
-        return ResponseEntity.ok(ApiResponse.success(hackathonService.registerParticipant(hackathonId, userId)));
+        return ResponseEntity.ok(ApiResponse.success(hackathonService.registerParticipant(hackathonId, userId, request)));
     }
 
     @Operation(summary = "내 해커톤 참가 취소")
@@ -131,16 +132,6 @@ public class HackathonController {
                 hackathonService.getParticipants(hackathonId, status, withoutTeam, cursor, page, size)));
     }
 
-    @Operation(summary = "해커톤 팀 생성")
-    @PostMapping("/api/v1/hackathons/{hackathonId}/teams")
-    public ResponseEntity<ApiResponse<TeamResponse>> createTeam(
-            @PathVariable Long hackathonId,
-            @AuthenticationPrincipal Long userId,
-            @Valid @RequestBody CreateTeamRequest request
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(hackathonService.createTeam(hackathonId, userId, request)));
-    }
-
     @Operation(summary = "해커톤 팀 목록 조회")
     @GetMapping("/api/v1/hackathons/{hackathonId}/teams")
     public ResponseEntity<ApiResponse<CursorPageResponse<TeamResponse>>> getTeams(
@@ -163,38 +154,59 @@ public class HackathonController {
         return ResponseEntity.ok(ApiResponse.success(hackathonService.getMyTeam(hackathonId, userId)));
     }
 
-    @Operation(summary = "해커톤 팀 수정")
-    @PatchMapping("/api/v1/hackathons/{hackathonId}/teams/{teamId}")
-    public ResponseEntity<ApiResponse<TeamResponse>> updateTeam(
-            @PathVariable Long hackathonId,
-            @PathVariable Long teamId,
-            @AuthenticationPrincipal Long userId,
-            @RequestBody UpdateTeamRequest request
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(hackathonService.updateTeam(hackathonId, teamId, userId, request)));
-    }
-
-    @Operation(summary = "해커톤 팀 해산")
-    @DeleteMapping("/api/v1/hackathons/{hackathonId}/teams/{teamId}")
-    public ResponseEntity<ApiResponse<Void>> disbandTeam(
-            @PathVariable Long hackathonId,
-            @PathVariable Long teamId,
-            @AuthenticationPrincipal Long userId
-    ) {
-        hackathonService.disbandTeam(hackathonId, teamId, userId);
-        return ResponseEntity.ok(ApiResponse.success(null));
-    }
-
-    @Operation(summary = "해커톤 팀/팀원 현황 조회 (어드민 전용)")
-    @GetMapping("/api/v1/admin/hackathons/{hackathonId}/teams")
+    @Operation(summary = "운영진용 팀 편성 목록 조회")
+    @GetMapping("/api/v1/admin/hackathons/{hackathonId}/management-teams")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<CursorPageResponse<TeamResponse>>> getAdminTeams(
-            @PathVariable Long hackathonId,
-            @Parameter(description = "이전 페이지의 마지막 팀 ID (cursor 모드)") @RequestParam(required = false) Integer cursor,
-            @Parameter(description = "페이지 번호, 0부터 시작 (offset 모드)") @RequestParam(required = false) Integer page,
-            @Parameter(description = "페이지 당 항목 수") @RequestParam(defaultValue = "20") int size
+    public ResponseEntity<ApiResponse<java.util.List<AdminTeamResponse>>> getManagedTeams(
+            @PathVariable Long hackathonId
     ) {
-        return ResponseEntity.ok(ApiResponse.success(hackathonService.getTeams(hackathonId, cursor, page, size)));
+        return ResponseEntity.ok(ApiResponse.success(hackathonService.getAdminTeams(hackathonId)));
+    }
+
+    @Operation(summary = "운영진 팀 생성")
+    @PostMapping("/api/v1/admin/hackathons/{hackathonId}/management-teams")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<AdminTeamResponse>> createManagedTeam(
+            @PathVariable Long hackathonId,
+            @Valid @RequestBody CreateManagedTeamRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(hackathonService.createManagedTeam(hackathonId, request)));
+    }
+
+    @Operation(summary = "운영진 팀 내부명 수정")
+    @PatchMapping("/api/v1/admin/hackathons/{hackathonId}/management-teams/{teamId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<AdminTeamResponse>> updateManagedTeam(
+            @PathVariable Long hackathonId,
+            @PathVariable Long teamId,
+            @Valid @RequestBody UpdateManagedTeamRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+                hackathonService.updateManagedTeam(hackathonId, teamId, request)));
+    }
+
+    @Operation(summary = "운영진 팀원 배정")
+    @PutMapping("/api/v1/admin/hackathons/{hackathonId}/management-teams/{teamId}/members")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<AdminTeamResponse>> setManagedTeamMembers(
+            @PathVariable Long hackathonId,
+            @PathVariable Long teamId,
+            @Valid @RequestBody SetTeamMembersRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+                hackathonService.setManagedTeamMembers(hackathonId, teamId, request)));
+    }
+
+    @Operation(summary = "운영진 팀 확정 또는 확정 취소")
+    @PatchMapping("/api/v1/admin/hackathons/{hackathonId}/management-teams/{teamId}/confirmation")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<AdminTeamResponse>> updateTeamConfirmation(
+            @PathVariable Long hackathonId,
+            @PathVariable Long teamId,
+            @Valid @RequestBody UpdateTeamConfirmationRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+                hackathonService.updateTeamConfirmation(hackathonId, teamId, request.confirmed())));
     }
 
     @Operation(summary = "해커톤 팀 삭제 (어드민 전용)")
@@ -206,52 +218,6 @@ public class HackathonController {
     ) {
         hackathonService.deleteTeamByAdmin(hackathonId, teamId);
         return ResponseEntity.ok(ApiResponse.success(null));
-    }
-
-    @Operation(summary = "팀 가입 신청")
-    @PostMapping("/api/v1/hackathons/{hackathonId}/teams/{teamId}/join-requests")
-    public ResponseEntity<ApiResponse<JoinRequestResponse>> createJoinRequest(
-            @PathVariable Long hackathonId,
-            @PathVariable Long teamId,
-            @AuthenticationPrincipal Long userId,
-            @RequestBody CreateJoinRequest request
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(hackathonService.createJoinRequest(hackathonId, teamId, userId, request)));
-    }
-
-    @Operation(summary = "팀 가입 신청 목록 조회")
-    @GetMapping("/api/v1/hackathons/{hackathonId}/teams/{teamId}/join-requests")
-    public ResponseEntity<ApiResponse<CursorPageResponse<JoinRequestResponse>>> getJoinRequests(
-            @PathVariable Long hackathonId,
-            @PathVariable Long teamId,
-            @AuthenticationPrincipal Long userId,
-            @RequestParam(required = false) JoinRequestStatus status,
-            @Parameter(description = "이전 페이지의 마지막 가입 신청 ID (cursor 모드)") @RequestParam(required = false) Integer cursor,
-            @Parameter(description = "페이지 번호, 0부터 시작 (offset 모드)") @RequestParam(required = false) Integer page,
-            @Parameter(description = "페이지 당 항목 수") @RequestParam(defaultValue = "20") int size
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(
-                hackathonService.getJoinRequests(hackathonId, teamId, userId, status, cursor, page, size)));
-    }
-
-    @Operation(summary = "팀 가입 승인")
-    @PatchMapping("/api/v1/hackathons/{hackathonId}/join-requests/{requestId}/approve")
-    public ResponseEntity<ApiResponse<JoinRequestResponse>> approveJoinRequest(
-            @PathVariable Long hackathonId,
-            @PathVariable Long requestId,
-            @AuthenticationPrincipal Long userId
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(hackathonService.approveJoinRequest(hackathonId, requestId, userId)));
-    }
-
-    @Operation(summary = "팀 가입 거절")
-    @PatchMapping("/api/v1/hackathons/{hackathonId}/join-requests/{requestId}/reject")
-    public ResponseEntity<ApiResponse<JoinRequestResponse>> rejectJoinRequest(
-            @PathVariable Long hackathonId,
-            @PathVariable Long requestId,
-            @AuthenticationPrincipal Long userId
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(hackathonService.rejectJoinRequest(hackathonId, requestId, userId)));
     }
 
     @Operation(summary = "결과물 제출")

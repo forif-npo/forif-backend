@@ -53,7 +53,6 @@ public class HackathonService {
     private static final Pattern SEMESTER_SEARCH_PATTERN = Pattern.compile("^(\\d{4})-(1|2)$");
     private static final List<HackathonStatus> STATUS_FLOW = List.of(
             HackathonStatus.RECRUITING,
-            HackathonStatus.TEAM_BUILDING,
             HackathonStatus.IN_PROGRESS,
             HackathonStatus.JUDGING,
             HackathonStatus.ENDED
@@ -76,8 +75,6 @@ public class HackathonService {
         validatePeriod(
                 request.recruitStartsAt(),
                 request.recruitEndsAt(),
-                request.teamBuildingStartsAt(),
-                request.teamBuildingEndsAt(),
                 request.startsAt(),
                 request.endsAt()
         );
@@ -96,8 +93,6 @@ public class HackathonService {
                 request.location(),
                 request.recruitStartsAt(),
                 request.recruitEndsAt(),
-                request.teamBuildingStartsAt(),
-                request.teamBuildingEndsAt(),
                 request.startsAt(),
                 request.endsAt()
         );
@@ -144,8 +139,6 @@ public class HackathonService {
         validatePeriod(
                 request.recruitStartsAt() != null ? request.recruitStartsAt() : event.getRecruitStartsAt(),
                 request.recruitEndsAt() != null ? request.recruitEndsAt() : event.getRecruitEndsAt(),
-                request.teamBuildingStartsAt() != null ? request.teamBuildingStartsAt() : event.getTeamBuildingStartsAt(),
-                request.teamBuildingEndsAt() != null ? request.teamBuildingEndsAt() : event.getTeamBuildingEndsAt(),
                 request.startsAt() != null ? request.startsAt() : event.getStartsAt(),
                 request.endsAt() != null ? request.endsAt() : event.getEndsAt()
         );
@@ -156,8 +149,6 @@ public class HackathonService {
                 request.location(),
                 request.recruitStartsAt(),
                 request.recruitEndsAt(),
-                request.teamBuildingStartsAt(),
-                request.teamBuildingEndsAt(),
                 request.startsAt(),
                 request.endsAt()
         );
@@ -191,11 +182,12 @@ public class HackathonService {
     }
 
     @Transactional
-    public ParticipantResponse registerParticipant(Long hackathonId, Long userId) {
+    public ParticipantResponse registerParticipant(Long hackathonId, Long userId, RegisterParticipantRequest request) {
         HackathonEvent event = getEvent(hackathonId);
         LocalDateTime now = now();
         assertRegistrationOpen(event, now);
         assertStatus(event, HackathonStatus.RECRUITING);
+        validateParticipantPreference(request);
 
         User user = getUser(userId);
         if (!canRegister(event, userId)) {
@@ -208,25 +200,39 @@ public class HackathonService {
             if (participant.getStatus() == ParticipantStatus.REGISTERED) {
                 throw new ForifException(ErrorCode.HACKATHON_ALREADY_REGISTERED);
             }
-            participant.registerAgain(now);
+            participant.registerAgain(request.competitionType(), request.independentTeam(),
+                    normalizePreference(request), now);
             return ParticipantResponse.from(participant);
         }
 
-        HackathonParticipant participant = HackathonParticipant.register(event, user, now);
+        HackathonParticipant participant = HackathonParticipant.register(event, user,
+                request.competitionType(), request.independentTeam(), normalizePreference(request), now);
         return ParticipantResponse.from(hackathonRepository.saveParticipant(participant));
     }
 
     @Transactional
     public void cancelParticipant(Long hackathonId, Long userId) {
         HackathonEvent event = getEvent(hackathonId);
-        if (event.getStatus() != HackathonStatus.RECRUITING && event.getStatus() != HackathonStatus.TEAM_BUILDING) {
+        if (event.getStatus() != HackathonStatus.RECRUITING) {
             throw new ForifException(ErrorCode.HACKATHON_INVALID_STATUS);
         }
-        if (hackathonRepository.findTeamMember(hackathonId, userId).isPresent()) {
-            throw new ForifException(ErrorCode.HACKATHON_ALREADY_TEAM_MEMBER);
-        }
+        assertRegistrationOpen(event, now());
         HackathonParticipant participant = hackathonRepository.findParticipant(hackathonId, userId)
                 .orElseThrow(() -> new ForifException(ErrorCode.HACKATHON_PARTICIPANT_REQUIRED));
+        hackathonRepository.findTeamMember(hackathonId, userId).ifPresent(member -> {
+            HackathonTeam team = member.getTeam();
+            hackathonRepository.deleteTeamMember(team.getId(), userId);
+            List<HackathonTeamMember> remaining = hackathonRepository.findTeamMembers(team.getId());
+            if (remaining.isEmpty()) {
+                disbandTeam(team);
+            } else if (team.getLeader() != null && team.getLeader().getId().equals(userId)) {
+                HackathonTeamMember replacement = remaining.get(0);
+                replacement.changeRole(TeamMemberRole.LEADER);
+                team.changeLeader(replacement.getUser());
+            } else {
+                team.reopen();
+            }
+        });
         participant.cancel(now());
     }
 
@@ -304,7 +310,7 @@ public class HackathonService {
     @Transactional
     public TeamResponse createTeam(Long hackathonId, Long userId, CreateTeamRequest request) {
         HackathonEvent event = getEvent(hackathonId);
-        assertStatus(event, HackathonStatus.TEAM_BUILDING);
+        assertParticipantTeamActionsDisabled();
         assertRegisteredParticipant(hackathonId, userId);
         assertNoTeam(hackathonId, userId);
 
@@ -349,7 +355,9 @@ public class HackathonService {
     public List<TeamResponse> getTeamsForParticipant(Long hackathonId, Long userId) {
         getEvent(hackathonId);
         assertRegisteredParticipant(hackathonId, userId);
-        return getTeamResponses(hackathonId);
+        return getTeamResponses(hackathonId).stream()
+                .filter(team -> team.status() == TeamStatus.CONFIRMED)
+                .toList();
     }
 
     private List<TeamResponse> getTeamResponses(Long hackathonId) {
@@ -361,13 +369,16 @@ public class HackathonService {
     public TeamResponse getMyTeam(Long hackathonId, Long userId) {
         HackathonTeamMember member = hackathonRepository.findTeamMember(hackathonId, userId)
                 .orElseThrow(() -> new ForifException(ErrorCode.HACKATHON_TEAM_NOT_FOUND));
+        if (member.getTeam().getStatus() != TeamStatus.CONFIRMED) {
+            throw new ForifException(ErrorCode.HACKATHON_TEAM_NOT_FOUND);
+        }
         return toTeamResponse(member.getTeam());
     }
 
     @Transactional
     public TeamResponse updateTeam(Long hackathonId, Long teamId, Long userId, UpdateTeamRequest request) {
         HackathonEvent event = getEvent(hackathonId);
-        assertTeamEditableStatus(event);
+        assertParticipantTeamActionsDisabled();
         HackathonTeam team = getTeamOrThrow(hackathonId, teamId);
         assertTeamLeader(team, userId);
 
@@ -389,7 +400,7 @@ public class HackathonService {
     @Transactional
     public void disbandTeam(Long hackathonId, Long teamId, Long userId) {
         HackathonEvent event = getEvent(hackathonId);
-        assertStatus(event, HackathonStatus.TEAM_BUILDING);
+        assertParticipantTeamActionsDisabled();
         HackathonTeam team = getTeamOrThrow(hackathonId, teamId);
         assertTeamLeader(team, userId);
         disbandTeam(team);
@@ -398,14 +409,156 @@ public class HackathonService {
     @Transactional
     public void deleteTeamByAdmin(Long hackathonId, Long teamId) {
         HackathonEvent event = getEvent(hackathonId);
-        assertStatus(event, HackathonStatus.TEAM_BUILDING);
+        assertTeamMatchingOpen(event);
         disbandTeam(getTeamOrThrow(hackathonId, teamId));
+    }
+
+    @Transactional
+    public AdminTeamResponse createManagedTeam(Long hackathonId, CreateManagedTeamRequest request) {
+        HackathonEvent event = getEvent(hackathonId);
+        assertTeamMatchingOpen(event);
+        List<Long> requestedIds = request.userIds().stream().distinct().toList();
+        if (requestedIds.isEmpty() || requestedIds.size() != request.userIds().size()
+                || !requestedIds.contains(request.leaderId())) {
+            throw new ForifException(ErrorCode.INVALID_INPUT);
+        }
+        Map<Long, User> requestedUsers = new LinkedHashMap<>();
+        for (Long userId : requestedIds) {
+            assertNoTeam(hackathonId, userId);
+            HackathonParticipant participant = hackathonRepository.findParticipant(hackathonId, userId)
+                    .filter(p -> p.getStatus() == ParticipantStatus.REGISTERED)
+                    .orElseThrow(() -> new ForifException(ErrorCode.HACKATHON_PARTICIPANT_REQUIRED));
+            if (participant.getCompetitionType() != request.competitionType()) {
+                throw new ForifException(ErrorCode.INVALID_INPUT);
+            }
+            requestedUsers.put(userId, participant.getUser());
+        }
+
+        long number = hackathonRepository.findTeams(hackathonId).size() + 1L;
+        HackathonTeam team = HackathonTeam.createManaged(
+                event, "팀 " + number, request.managementLabel().trim(), request.competitionType());
+        HackathonTeam savedTeam = hackathonRepository.saveTeam(team);
+        User leader = requestedUsers.get(request.leaderId());
+        savedTeam.changeLeader(leader);
+        for (Long userId : requestedIds) {
+            User member = requestedUsers.get(userId);
+            HackathonTeamMember membership = Objects.equals(userId, request.leaderId())
+                    ? HackathonTeamMember.createLeader(event, savedTeam, member, now())
+                    : HackathonTeamMember.createMember(event, savedTeam, member, now());
+            hackathonRepository.saveTeamMember(membership);
+        }
+        return toAdminTeamResponse(savedTeam);
+    }
+
+    @Transactional
+    public AdminTeamResponse updateManagedTeam(Long hackathonId, Long teamId, UpdateManagedTeamRequest request) {
+        HackathonEvent event = getEvent(hackathonId);
+        assertTeamMatchingOpen(event);
+        HackathonTeam team = getTeamOrThrow(hackathonId, teamId);
+        team.renameManagementLabel(request.managementLabel().trim());
+        return toAdminTeamResponse(team);
+    }
+
+    @Transactional
+    public AdminTeamResponse setManagedTeamMembers(Long hackathonId, Long teamId, SetTeamMembersRequest request) {
+        HackathonEvent event = getEvent(hackathonId);
+        assertTeamMatchingOpen(event);
+        HackathonTeam targetTeam = getTeamForUpdateOrThrow(hackathonId, teamId);
+        List<Long> requestedIds = request.userIds().stream().distinct().toList();
+        if (requestedIds.isEmpty() || requestedIds.size() != request.userIds().size()
+                || !requestedIds.contains(request.leaderId())) {
+            throw new ForifException(ErrorCode.INVALID_INPUT);
+        }
+
+        Map<Long, User> requestedUsers = new LinkedHashMap<>();
+        for (Long userId : requestedIds) {
+            HackathonParticipant participant = hackathonRepository.findParticipant(hackathonId, userId)
+                    .filter(p -> p.getStatus() == ParticipantStatus.REGISTERED)
+                    .orElseThrow(() -> new ForifException(ErrorCode.HACKATHON_PARTICIPANT_REQUIRED));
+            if (participant.getCompetitionType() != targetTeam.getCompetitionType()) {
+                throw new ForifException(ErrorCode.INVALID_INPUT);
+            }
+            requestedUsers.put(userId, participant.getUser());
+        }
+
+        Map<Long, HackathonTeam> affectedTeams = new LinkedHashMap<>();
+        affectedTeams.put(targetTeam.getId(), targetTeam);
+        Map<Long, List<Long>> nextMembersByTeam = new LinkedHashMap<>();
+        nextMembersByTeam.put(targetTeam.getId(), new ArrayList<>(requestedIds));
+        Set<Long> requestedSet = new HashSet<>(requestedIds);
+        for (Long userId : requestedIds) {
+            hackathonRepository.findTeamMember(hackathonId, userId).ifPresent(member -> {
+                HackathonTeam oldTeam = member.getTeam();
+                if (!affectedTeams.containsKey(oldTeam.getId())) {
+                    affectedTeams.put(oldTeam.getId(), oldTeam);
+                    List<Long> remaining = hackathonRepository.findTeamMembers(oldTeam.getId()).stream()
+                            .map(tm -> tm.getUser().getId())
+                            .filter(id -> !requestedSet.contains(id))
+                            .collect(Collectors.toCollection(ArrayList::new));
+                    nextMembersByTeam.put(oldTeam.getId(), remaining);
+                }
+            });
+        }
+
+        affectedTeams.values().forEach(team -> hackathonRepository.deleteTeamMembersByTeamId(team.getId()));
+        for (HackathonTeam affected : affectedTeams.values()) {
+            List<Long> memberIds = nextMembersByTeam.getOrDefault(affected.getId(), List.of());
+            if (memberIds.isEmpty()) {
+                disbandTeam(affected);
+                continue;
+            }
+            Long leaderId = affected.getId().equals(targetTeam.getId())
+                    ? request.leaderId()
+                    : (affected.getLeader() != null && memberIds.contains(affected.getLeader().getId())
+                        ? affected.getLeader().getId() : memberIds.get(0));
+            User leader = requestedUsers.containsKey(leaderId) ? requestedUsers.get(leaderId) : getUser(leaderId);
+            affected.changeLeader(leader);
+            for (Long memberId : memberIds) {
+                User member = requestedUsers.containsKey(memberId) ? requestedUsers.get(memberId) : getUser(memberId);
+                HackathonTeamMember membership = Objects.equals(memberId, leaderId)
+                        ? HackathonTeamMember.createLeader(event, affected, member, now())
+                        : HackathonTeamMember.createMember(event, affected, member, now());
+                hackathonRepository.saveTeamMember(membership);
+            }
+        }
+        return toAdminTeamResponse(targetTeam);
+    }
+
+    @Transactional
+    public AdminTeamResponse updateTeamConfirmation(Long hackathonId, Long teamId, boolean confirmed) {
+        HackathonEvent event = getEvent(hackathonId);
+        assertTeamMatchingOpen(event);
+        HackathonTeam team = getTeamForUpdateOrThrow(hackathonId, teamId);
+        if (confirmed) {
+            List<HackathonTeamMember> members = hackathonRepository.findTeamMembers(teamId);
+            long leaderCount = members.stream()
+                    .filter(member -> member.getRole() == TeamMemberRole.LEADER)
+                    .count();
+            boolean leaderIsMember = team.getLeader() != null && members.stream()
+                    .anyMatch(member -> member.getRole() == TeamMemberRole.LEADER
+                            && member.getUser().getId().equals(team.getLeader().getId()));
+            if (members.isEmpty() || leaderCount != 1 || !leaderIsMember) {
+                throw new ForifException(ErrorCode.HACKATHON_INVALID_STATUS);
+            }
+            team.confirm();
+        } else {
+            team.reopen();
+        }
+        return toAdminTeamResponse(team);
+    }
+
+    public List<AdminTeamResponse> getAdminTeams(Long hackathonId) {
+        getEvent(hackathonId);
+        return hackathonRepository.findTeams(hackathonId).stream()
+                .filter(team -> team.getStatus() != TeamStatus.DISBANDED)
+                .map(this::toAdminTeamResponse)
+                .toList();
     }
 
     @Transactional
     public JoinRequestResponse createJoinRequest(Long hackathonId, Long teamId, Long userId, CreateJoinRequest request) {
         HackathonEvent event = getEvent(hackathonId);
-        assertStatus(event, HackathonStatus.TEAM_BUILDING);
+        assertParticipantTeamActionsDisabled();
         assertRegisteredParticipant(hackathonId, userId);
         assertNoTeam(hackathonId, userId);
 
@@ -448,7 +601,7 @@ public class HackathonService {
     @Transactional
     public JoinRequestResponse approveJoinRequest(Long hackathonId, Long requestId, Long userId) {
         HackathonEvent event = getEvent(hackathonId);
-        assertStatus(event, HackathonStatus.TEAM_BUILDING);
+        assertParticipantTeamActionsDisabled();
         HackathonJoinRequest request = getJoinRequestOrThrow(hackathonId, requestId);
         HackathonTeam team = getTeamForUpdateOrThrow(hackathonId, request.getTeam().getId());
         assertTeamLeader(team, userId);
@@ -465,7 +618,7 @@ public class HackathonService {
     @Transactional
     public JoinRequestResponse rejectJoinRequest(Long hackathonId, Long requestId, Long userId) {
         HackathonEvent event = getEvent(hackathonId);
-        assertStatus(event, HackathonStatus.TEAM_BUILDING);
+        assertParticipantTeamActionsDisabled();
         HackathonJoinRequest request = getJoinRequestOrThrow(hackathonId, requestId);
         assertTeamLeader(request.getTeam(), userId);
         assertPendingJoinRequest(request);
@@ -1186,9 +1339,6 @@ public class HackathonService {
         if (!now.isBefore(event.getStartsAt())) {
             return HackathonStatus.IN_PROGRESS;
         }
-        if (event.getTeamBuildingStartsAt() != null && !now.isBefore(event.getTeamBuildingStartsAt())) {
-            return HackathonStatus.TEAM_BUILDING;
-        }
         return HackathonStatus.RECRUITING;
     }
 
@@ -1246,11 +1396,25 @@ public class HackathonService {
         }
     }
 
-    private void assertTeamEditableStatus(HackathonEvent event) {
-        if (event.getStatus() != HackathonStatus.TEAM_BUILDING
-                && event.getStatus() != HackathonStatus.IN_PROGRESS) {
+    private void assertTeamMatchingOpen(HackathonEvent event) {
+        if (event.getStatus() == HackathonStatus.ENDED || !now().isBefore(event.getStartsAt())) {
             throw new ForifException(ErrorCode.HACKATHON_INVALID_STATUS);
         }
+    }
+
+    private void assertParticipantTeamActionsDisabled() {
+        throw new ForifException(ErrorCode.HACKATHON_INVALID_STATUS);
+    }
+
+    private void validateParticipantPreference(RegisterParticipantRequest request) {
+        if (request.independentTeam() && (request.preferredTeammates() == null
+                || request.preferredTeammates().isBlank())) {
+            throw new ForifException(ErrorCode.INVALID_INPUT);
+        }
+    }
+
+    private String normalizePreference(RegisterParticipantRequest request) {
+        return request.independentTeam() ? request.preferredTeammates().trim() : null;
     }
 
     private void assertNextStatus(HackathonStatus currentStatus, HackathonStatus nextStatus) {
@@ -1273,15 +1437,12 @@ public class HackathonService {
     }
 
     private void validatePeriod(LocalDateTime recruitStartsAt, LocalDateTime recruitEndsAt,
-                                LocalDateTime teamBuildingStartsAt, LocalDateTime teamBuildingEndsAt,
                                 LocalDateTime startsAt, LocalDateTime endsAt) {
         if (startsAt == null || endsAt == null || !startsAt.isBefore(endsAt)) {
             throw new ForifException(ErrorCode.HACKATHON_INVALID_PERIOD);
         }
-        if (recruitStartsAt != null && recruitEndsAt != null && !recruitStartsAt.isBefore(recruitEndsAt)) {
-            throw new ForifException(ErrorCode.HACKATHON_INVALID_PERIOD);
-        }
-        if (teamBuildingStartsAt != null && teamBuildingEndsAt != null && !teamBuildingStartsAt.isBefore(teamBuildingEndsAt)) {
+        if (recruitStartsAt == null || recruitEndsAt == null || !recruitStartsAt.isBefore(recruitEndsAt)
+                || !recruitEndsAt.isBefore(startsAt)) {
             throw new ForifException(ErrorCode.HACKATHON_INVALID_PERIOD);
         }
     }
@@ -1379,6 +1540,13 @@ public class HackathonService {
                 .map(TeamMemberResponse::from)
                 .toList();
         return TeamResponse.of(team, members.size(), members);
+    }
+
+    private AdminTeamResponse toAdminTeamResponse(HackathonTeam team) {
+        List<TeamMemberResponse> members = hackathonRepository.findTeamMembers(team.getId()).stream()
+                .map(TeamMemberResponse::from)
+                .toList();
+        return AdminTeamResponse.of(team, members.size(), members);
     }
 
     private SubmissionResponse toSubmissionResponse(HackathonSubmission submission) {

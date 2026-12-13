@@ -64,9 +64,9 @@ Google OAuth 기반 회원가입·로그인·토큰 재발급·로그아웃과 �
 
 | 경로 | 컨트롤러 | 개수 |
 |---|---|---|
-| `/api/v1/hackathons`, `/api/v1/admin/...`, `/api/v1/archive/...` | `HackathonController` | 41 |
+| `/api/v1/hackathons`, `/api/v1/admin/...`, `/api/v1/archive/...` | `HackathonController` | 38 |
 
-해커톤 CRUD·상태 변경, 참가 등록·취소, 팀 생성·수정·해산·가입 신청·승인, 결과물 제출·조회, 평가 기준 CRUD 와 점수 제출·집계, 수상 결과 CRUD, 종료된 해커톤 아카이브 조회를 모두 담습니다.
+해커톤 CRUD·상태 변경, 참가 등록·취소, 결과물 제출·조회, 평가 기준 CRUD 와 점수 제출·집계, 수상 결과 CRUD, 종료된 해커톤 아카이브 조회를 담습니다. 참가 등록에는 대회 유형, 별도 팀 참가 여부, 별도 팀 희망 팀원 메모를 전송합니다. 팀 생성·이동·내부명 변경·확정은 대회 시작 전 어드민 팀 관리 API에서만 수행합니다.
 
 평가 기준은 `HACKATHON` 또는 `IDEATHON` 유형별로 생성하며, `GET /api/v1/hackathons/{hackathonId}/criteria?competitionType=HACKATHON`처럼 유형을 조회 조건으로 전달할 수 있습니다. 유형을 생략하면 해당 회차의 전체 기준을 반환합니다. 기존 평가 기준은 마이그레이션에서 양쪽 유형으로 복제하고 아이디어톤 평가 점수의 연결 기준도 보존합니다.
 

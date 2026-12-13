@@ -1,6 +1,7 @@
 package org.forif_backend.web.hackathon.dto;
 
 import org.forif_backend.domain.hackathon.HackathonParticipant;
+import org.forif_backend.domain.hackathon.CompetitionType;
 import org.forif_backend.domain.hackathon.ParticipantStatus;
 import org.forif_backend.domain.study.Study;
 
@@ -13,6 +14,9 @@ public record ParticipantResponse(
         Long userId,
         String userName,
         ParticipantStatus status,
+        CompetitionType competitionType,
+        boolean independentTeam,
+        String preferredTeammates,
         LocalDateTime registeredAt,
         LocalDateTime canceledAt,
         List<ParticipantStudyResponse> studies
@@ -31,6 +35,9 @@ public record ParticipantResponse(
                 participant.getUser().getId(),
                 participant.getUser().getUserName(),
                 participant.getStatus(),
+                participant.getCompetitionType(),
+                participant.isIndependentTeam(),
+                participant.getPreferredTeammates(),
                 participant.getRegisteredAt(),
                 participant.getCanceledAt(),
                 studies

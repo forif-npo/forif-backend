@@ -11,10 +11,8 @@ public record CreateHackathonRequest(
         @NotBlank String title,
         String description,
         String location,
-        LocalDateTime recruitStartsAt,
-        LocalDateTime recruitEndsAt,
-        LocalDateTime teamBuildingStartsAt,
-        LocalDateTime teamBuildingEndsAt,
+        @NotNull LocalDateTime recruitStartsAt,
+        @NotNull LocalDateTime recruitEndsAt,
         @NotNull LocalDateTime startsAt,
         @NotNull LocalDateTime endsAt
 ) {

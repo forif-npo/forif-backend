@@ -34,22 +34,41 @@ public class HackathonParticipant extends BaseTimeEntity {
     @Column(length = 30, nullable = false)
     private ParticipantStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "competition_type", length = 20, nullable = false)
+    private CompetitionType competitionType;
+
+    @Column(name = "independent_team", nullable = false)
+    private boolean independentTeam;
+
+    @Column(name = "preferred_teammates", columnDefinition = "TEXT")
+    private String preferredTeammates;
+
     @Column(nullable = false)
     private LocalDateTime registeredAt;
 
     private LocalDateTime canceledAt;
 
-    public static HackathonParticipant register(HackathonEvent hackathon, User user, LocalDateTime now) {
+    public static HackathonParticipant register(HackathonEvent hackathon, User user, CompetitionType competitionType,
+                                                boolean independentTeam, String preferredTeammates,
+                                                LocalDateTime now) {
         HackathonParticipant participant = new HackathonParticipant();
         participant.hackathon = hackathon;
         participant.user = user;
         participant.status = ParticipantStatus.REGISTERED;
+        participant.competitionType = competitionType;
+        participant.independentTeam = independentTeam;
+        participant.preferredTeammates = preferredTeammates;
         participant.registeredAt = now;
         return participant;
     }
 
-    public void registerAgain(LocalDateTime now) {
+    public void registerAgain(CompetitionType competitionType, boolean independentTeam,
+                             String preferredTeammates, LocalDateTime now) {
         this.status = ParticipantStatus.REGISTERED;
+        this.competitionType = competitionType;
+        this.independentTeam = independentTeam;
+        this.preferredTeammates = preferredTeammates;
         this.registeredAt = now;
         this.canceledAt = null;
     }

@@ -127,15 +127,15 @@ FORIF 는 학기 단위로 운영되는 중앙동아리입니다. 도메인 전�
 가장 큰 도메인입니다. 컨트롤러 하나가 41개 엔드포인트를 갖습니다.
 
 ```
-RECRUITING ──▶ TEAM_BUILDING ──▶ IN_PROGRESS ──▶ JUDGING ──▶ ENDED
+RECRUITING ──▶ IN_PROGRESS ──▶ JUDGING ──▶ ENDED
 ```
 
 상태 전환은 `HackathonService` 의 스케줄러가 일정에 따라 자동으로 하거나 운영진이 수동으로 합니다.
+참가 모집은 명시된 `recruit_ends_at` 에 마감하며, 대회 시작 전까지 운영진이 신청자를 팀에 편성합니다. 팀 편성은 회차 상태가 아니라 팀 관리 기능에서 별도로 처리하고, 대회 시작 전까지 팀을 반복해서 확정하거나 확정 취소할 수 있습니다.
 
 | 단계 | 열리는 기능 |
 |---|---|
-| `RECRUITING` | 참가 등록·취소 |
-| `TEAM_BUILDING` | 팀 생성, 가입 신청·승인, 팀 해산 |
+| `RECRUITING` | 참가 등록·취소. 신청 시 대회 유형과 별도 팀 참가 여부·희망 팀원을 기록 |
 | `IN_PROGRESS` | 결과물 제출·수정 |
 | `JUDGING` | 평가 기준별 점수 제출 |
 | `ENDED` | 수상 결과 공개, 아카이브 조회 개방 |
@@ -143,8 +143,8 @@ RECRUITING ──▶ TEAM_BUILDING ──▶ IN_PROGRESS ──▶ JUDGING ─�
 | 테이블 | 내용 |
 |---|---|
 | `tb_hackathon_event` | 해커톤 회차. (연도, 학기) 와 기수가 각각 유일 |
-| `tb_hackathon_participant` | 참가자 (`REGISTERED` / `CANCELED`) |
-| `tb_hackathon_team` · `_member` | 팀 (`FORMING` / `CONFIRMED` / `DISBANDED`), 팀원 역할(`LEADER` / `MEMBER`) |
+| `tb_hackathon_participant` | 참가 신청과 대회 유형, 별도 팀 참가 여부·희망 팀원 (`REGISTERED` / `CANCELED`) |
+| `tb_hackathon_team` · `_member` | 운영진 편성 팀과 내부 관리명 (`FORMING` / `CONFIRMED` / `DISBANDED`), 팀원 역할(`LEADER` / `MEMBER`) |
 | `tb_hackathon_join_request` | 팀 가입 신청 |
 | `tb_hackathon_submission` · `_tech_stack` | 결과물과 기술 스택 |
 | `tb_hackathon_evaluation_criterion` · `_evaluation` · `_evaluation_score` | 대회 유형별 평가 기준·평가·항목별 점수 |

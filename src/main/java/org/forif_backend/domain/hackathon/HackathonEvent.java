@@ -43,8 +43,6 @@ public class HackathonEvent extends BaseTimeEntity {
 
     private LocalDateTime recruitStartsAt;
     private LocalDateTime recruitEndsAt;
-    private LocalDateTime teamBuildingStartsAt;
-    private LocalDateTime teamBuildingEndsAt;
 
     @Column(nullable = false)
     private LocalDateTime startsAt;
@@ -57,7 +55,6 @@ public class HackathonEvent extends BaseTimeEntity {
     public static HackathonEvent create(int heldYear, int heldSemester, int eventRound, String title,
                                         String description, String location,
                                         LocalDateTime recruitStartsAt, LocalDateTime recruitEndsAt,
-                                        LocalDateTime teamBuildingStartsAt, LocalDateTime teamBuildingEndsAt,
                                         LocalDateTime startsAt, LocalDateTime endsAt) {
         HackathonEvent event = new HackathonEvent();
         event.heldYear = heldYear;
@@ -69,8 +66,6 @@ public class HackathonEvent extends BaseTimeEntity {
         event.status = HackathonStatus.RECRUITING;
         event.recruitStartsAt = recruitStartsAt;
         event.recruitEndsAt = recruitEndsAt;
-        event.teamBuildingStartsAt = teamBuildingStartsAt;
-        event.teamBuildingEndsAt = teamBuildingEndsAt;
         event.startsAt = startsAt;
         event.endsAt = endsAt;
         return event;
@@ -78,15 +73,12 @@ public class HackathonEvent extends BaseTimeEntity {
 
     public void update(String title, String description, String location,
                        LocalDateTime recruitStartsAt, LocalDateTime recruitEndsAt,
-                       LocalDateTime teamBuildingStartsAt, LocalDateTime teamBuildingEndsAt,
                        LocalDateTime startsAt, LocalDateTime endsAt) {
         if (title != null) this.title = title;
         if (description != null) this.description = description;
         if (location != null) this.location = location;
         if (recruitStartsAt != null) this.recruitStartsAt = recruitStartsAt;
         if (recruitEndsAt != null) this.recruitEndsAt = recruitEndsAt;
-        if (teamBuildingStartsAt != null) this.teamBuildingStartsAt = teamBuildingStartsAt;
-        if (teamBuildingEndsAt != null) this.teamBuildingEndsAt = teamBuildingEndsAt;
         if (startsAt != null) this.startsAt = startsAt;
         if (endsAt != null) this.endsAt = endsAt;
     }
