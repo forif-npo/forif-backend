@@ -16,8 +16,6 @@ public record HackathonDetailResponse(
         HackathonStatus status,
         LocalDateTime recruitStartsAt,
         LocalDateTime recruitEndsAt,
-        LocalDateTime teamBuildingStartsAt,
-        LocalDateTime teamBuildingEndsAt,
         LocalDateTime startsAt,
         LocalDateTime endsAt,
         LocalDateTime serverTime
@@ -34,8 +32,6 @@ public record HackathonDetailResponse(
                 event.getStatus(),
                 event.getRecruitStartsAt(),
                 event.getRecruitEndsAt(),
-                event.getTeamBuildingStartsAt(),
-                event.getTeamBuildingEndsAt(),
                 event.getStartsAt(),
                 event.getEndsAt(),
                 serverTime

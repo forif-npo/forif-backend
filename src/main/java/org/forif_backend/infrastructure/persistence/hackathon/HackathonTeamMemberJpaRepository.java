@@ -17,4 +17,6 @@ public interface HackathonTeamMemberJpaRepository extends JpaRepository<Hackatho
     long countByTeamId(Long teamId);
 
     void deleteByTeamId(Long teamId);
+
+    void deleteByTeamIdAndUserId(Long teamId, Long userId);
 }

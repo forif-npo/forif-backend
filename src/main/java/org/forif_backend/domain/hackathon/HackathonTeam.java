@@ -27,6 +27,9 @@ public class HackathonTeam extends BaseTimeEntity {
     @Column(length = 100, nullable = false)
     private String name;
 
+    @Column(name = "management_label", length = 100, nullable = false)
+    private String managementLabel;
+
     @Column(length = 200)
     private String topic;
 
@@ -38,7 +41,7 @@ public class HackathonTeam extends BaseTimeEntity {
     private CompetitionType competitionType;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "leader_id", nullable = false)
+    @JoinColumn(name = "leader_id")
     private User leader;
 
     private Integer maxMembers;
@@ -53,10 +56,22 @@ public class HackathonTeam extends BaseTimeEntity {
         team.hackathon = hackathon;
         team.leader = leader;
         team.name = name;
+        team.managementLabel = name;
         team.topic = topic;
         team.description = description;
         team.competitionType = competitionType;
         team.maxMembers = maxMembers;
+        team.status = TeamStatus.FORMING;
+        return team;
+    }
+
+    public static HackathonTeam createManaged(HackathonEvent hackathon, String publicName,
+                                              String managementLabel, CompetitionType competitionType) {
+        HackathonTeam team = new HackathonTeam();
+        team.hackathon = hackathon;
+        team.name = publicName;
+        team.managementLabel = managementLabel;
+        team.competitionType = competitionType;
         team.status = TeamStatus.FORMING;
         return team;
     }
@@ -72,6 +87,23 @@ public class HackathonTeam extends BaseTimeEntity {
 
     public void disband() {
         this.status = TeamStatus.DISBANDED;
+    }
+
+    public void renameManagementLabel(String managementLabel) {
+        this.managementLabel = managementLabel;
+    }
+
+    public void changeLeader(User leader) {
+        this.leader = leader;
+        this.status = TeamStatus.FORMING;
+    }
+
+    public void confirm() {
+        this.status = TeamStatus.CONFIRMED;
+    }
+
+    public void reopen() {
+        this.status = TeamStatus.FORMING;
     }
 
     public boolean isLeader(Long userId) {

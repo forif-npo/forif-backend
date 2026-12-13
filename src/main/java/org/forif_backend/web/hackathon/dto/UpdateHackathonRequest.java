@@ -8,8 +8,6 @@ public record UpdateHackathonRequest(
         String location,
         LocalDateTime recruitStartsAt,
         LocalDateTime recruitEndsAt,
-        LocalDateTime teamBuildingStartsAt,
-        LocalDateTime teamBuildingEndsAt,
         LocalDateTime startsAt,
         LocalDateTime endsAt
 ) {

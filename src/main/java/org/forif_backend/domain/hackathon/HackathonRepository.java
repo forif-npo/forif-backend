@@ -52,6 +52,8 @@ public interface HackathonRepository {
 
     void deleteTeamMembersByTeamId(Long teamId);
 
+    void deleteTeamMember(Long teamId, Long userId);
+
     HackathonJoinRequest saveJoinRequest(HackathonJoinRequest joinRequest);
 
     Optional<HackathonJoinRequest> findJoinRequest(Long hackathonId, Long requestId);
