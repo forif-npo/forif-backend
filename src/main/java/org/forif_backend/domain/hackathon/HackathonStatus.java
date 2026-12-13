@@ -9,7 +9,6 @@ import org.forif_backend.common.exception.ForifException;
 @RequiredArgsConstructor
 public enum HackathonStatus {
     RECRUITING("RECRUITING"),
-    TEAM_BUILDING("TEAM_BUILDING"),
     IN_PROGRESS("IN_PROGRESS"),
     JUDGING("JUDGING"),
     ENDED("ENDED");

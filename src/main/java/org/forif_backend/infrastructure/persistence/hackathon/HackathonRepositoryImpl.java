@@ -139,6 +139,12 @@ public class HackathonRepositoryImpl implements HackathonRepository {
     }
 
     @Override
+    public void deleteTeamMember(Long teamId, Long userId) {
+        teamMemberJpaRepository.deleteByTeamIdAndUserId(teamId, userId);
+        teamMemberJpaRepository.flush();
+    }
+
+    @Override
     public HackathonJoinRequest saveJoinRequest(HackathonJoinRequest joinRequest) {
         return joinRequestJpaRepository.save(joinRequest);
     }

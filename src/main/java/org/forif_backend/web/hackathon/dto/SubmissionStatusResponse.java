@@ -31,8 +31,8 @@ public record SubmissionStatusResponse(
         return new SubmissionStatusResponse(
                 team.getId(),
                 team.getName(),
-                team.getLeader().getId(),
-                team.getLeader().getUserName(),
+                team.getLeader() == null ? null : team.getLeader().getId(),
+                team.getLeader() == null ? null : team.getLeader().getUserName(),
                 memberCount,
                 submission != null,
                 submission

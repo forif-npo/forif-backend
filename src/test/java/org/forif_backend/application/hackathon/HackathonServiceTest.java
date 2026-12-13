@@ -5,7 +5,6 @@ import org.forif_backend.domain.hackathon.HackathonEvent;
 import org.forif_backend.domain.hackathon.HackathonRepository;
 import org.forif_backend.domain.hackathon.HackathonStatus;
 import org.forif_backend.domain.hackathon.CompetitionType;
-import org.forif_backend.domain.hackathon.JoinRequestStatus;
 import org.forif_backend.mock.DefaultMockitoTest;
 import org.forif_backend.web.hackathon.dto.*;
 import org.junit.jupiter.api.DisplayName;
@@ -43,10 +42,10 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     void registerParticipantByStaffAccount() {
         Long hackathonId = createDefaultHackathon();
 
-        ParticipantResponse response = hackathonService.registerParticipant(hackathonId, 1L);
+        ParticipantResponse response = registerParticipant(hackathonId, 1L);
 
         assertThat(response.status().name()).isEqualTo("REGISTERED");
-        assertThatThrownBy(() -> hackathonService.registerParticipant(hackathonId, 1L))
+        assertThatThrownBy(() -> registerParticipant(hackathonId, 1L))
                 .hasMessage(ErrorCode.HACKATHON_ALREADY_REGISTERED.getMessage());
     }
 
@@ -60,7 +59,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     void registerParticipantByCurrentSemesterMentorStudy() {
         Long hackathonId = createDefaultHackathon();
 
-        ParticipantResponse response = hackathonService.registerParticipant(hackathonId, 1L);
+        ParticipantResponse response = registerParticipant(hackathonId, 1L);
 
         assertThat(response.status().name()).isEqualTo("REGISTERED");
     }
@@ -74,7 +73,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     })
     void getParticipantsIncludesCurrentSemesterStudies() {
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
+        registerParticipant(hackathonId, 1L);
 
         ParticipantResponse participant = hackathonService.getParticipants(
                 hackathonId,
@@ -88,6 +87,31 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     }
 
     @Test
+    @DisplayName("별도 팀 참가 신청에는 희망 팀원 메모가 필요하다")
+    @Sql({"/sql/user-test-data.sql"})
+    @Sql(statements = {
+            "INSERT INTO tb_staff_account (user_id, password, name, role, affiliation, created_at, updated_at) VALUES (1, 'pw', '표준성', 'ADMIN', '운영진', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+    })
+    void independentTeamRegistrationRequiresPreferredTeammates() {
+        Long hackathonId = createDefaultHackathon();
+
+        assertThatThrownBy(() -> hackathonService.registerParticipant(
+                hackathonId,
+                1L,
+                new RegisterParticipantRequest(CompetitionType.HACKATHON, true, "  ")
+        )).hasMessage(ErrorCode.INVALID_INPUT.getMessage());
+
+        ParticipantResponse participant = hackathonService.registerParticipant(
+                hackathonId,
+                1L,
+                new RegisterParticipantRequest(CompetitionType.HACKATHON, true, "  김민수, 이서준  ")
+        );
+
+        assertThat(participant.independentTeam()).isTrue();
+        assertThat(participant.preferredTeammates()).isEqualTo("김민수, 이서준");
+    }
+
+    @Test
     @DisplayName("팀 생성자는 리더로 자동 등록되고 한 해커톤에서 두 팀에 들어갈 수 없다")
     @Sql({"/sql/user-test-data.sql"})
     @Sql(statements = {
@@ -95,10 +119,9 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     })
     void createTeamRegistersLeader() {
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
+        registerParticipant(hackathonId, 1L, CompetitionType.IDEATHON);
 
-        TeamResponse team = hackathonService.createTeam(
+        TeamResponse team = createTeam(
                 hackathonId,
                 1L,
                 new CreateTeamRequest("팀 A", "주제", "소개", CompetitionType.IDEATHON, 4)
@@ -107,7 +130,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
         assertThat(team.competitionType()).isEqualTo(CompetitionType.IDEATHON);
         assertThat(team.members()).hasSize(1);
         assertThat(team.members().get(0).role().name()).isEqualTo("LEADER");
-        assertThatThrownBy(() -> hackathonService.createTeam(
+        assertThatThrownBy(() -> createTeam(
                 hackathonId,
                 1L,
                 new CreateTeamRequest("팀 B", "주제", "소개", CompetitionType.HACKATHON, 4)
@@ -123,13 +146,12 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     })
     void createTeamsWithDifferentCompetitionTypesInSameEvent() {
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
-        hackathonService.registerParticipant(hackathonId, 2L);
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
+        registerParticipant(hackathonId, 1L, CompetitionType.IDEATHON);
+        registerParticipant(hackathonId, 2L);
 
-        TeamResponse ideathonTeam = hackathonService.createTeam(
+        TeamResponse ideathonTeam = createTeam(
                 hackathonId, 1L, new CreateTeamRequest("아이디어팀", null, null, CompetitionType.IDEATHON, 4));
-        TeamResponse hackathonTeam = hackathonService.createTeam(
+        TeamResponse hackathonTeam = createTeam(
                 hackathonId, 2L, new CreateTeamRequest("개발팀", null, null, CompetitionType.HACKATHON, 4));
 
         assertThat(ideathonTeam.hackathonId()).isEqualTo(hackathonId);
@@ -139,34 +161,104 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     }
 
     @Test
+    @DisplayName("운영진 팀 생성은 팀원과 팀장을 함께 배정하고 확정 취소 후 재확정할 수 있다")
+    @Sql({"/sql/user-test-data.sql"})
+    @Sql(statements = {
+            "INSERT INTO tb_staff_account (user_id, password, name, role, affiliation, created_at, updated_at) VALUES (1, 'pw', '표준성', 'ADMIN', '운영진', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            "INSERT INTO tb_staff_account (user_id, password, name, role, affiliation, created_at, updated_at) VALUES (2, 'pw', '양병현', 'ADMIN', '운영진', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+    })
+    void managedTeamCreationAssignsSingleLeaderAndCanBeReconfirmed() {
+        Long hackathonId = createDefaultHackathon();
+        registerParticipant(hackathonId, 1L);
+        registerParticipant(hackathonId, 2L);
+
+        AdminTeamResponse team = hackathonService.createManagedTeam(
+                hackathonId,
+                new CreateManagedTeamRequest("자율1팀", CompetitionType.HACKATHON, List.of(1L, 2L), 2L)
+        );
+
+        assertThat(team.managementLabel()).isEqualTo("자율1팀");
+        assertThat(team.members()).hasSize(2);
+        assertThat(team.members())
+                .filteredOn(member -> member.role().name().equals("LEADER"))
+                .extracting(TeamMemberResponse::userId)
+                .containsExactly(2L);
+        assertThat(hackathonService.getTeamsForParticipant(hackathonId, 1L)).isEmpty();
+        assertThatThrownBy(() -> hackathonService.getMyTeam(hackathonId, 1L))
+                .hasMessage(ErrorCode.HACKATHON_TEAM_NOT_FOUND.getMessage());
+
+        hackathonService.updateTeamConfirmation(hackathonId, team.hackathonTeamId(), true);
+        assertThat(hackathonService.getTeamsForParticipant(hackathonId, 1L)).hasSize(1);
+        assertThat(hackathonService.getMyTeam(hackathonId, 2L).leaderId()).isEqualTo(2L);
+
+        hackathonService.updateTeamConfirmation(hackathonId, team.hackathonTeamId(), false);
+        assertThat(hackathonService.getTeamsForParticipant(hackathonId, 1L)).isEmpty();
+        hackathonService.updateTeamConfirmation(hackathonId, team.hackathonTeamId(), true);
+        assertThat(hackathonService.getTeamsForParticipant(hackathonId, 1L)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("팀원 이동 후 비게 된 기존 팀은 해산되고 남은 팀장은 유지된다")
+    @Sql({"/sql/user-test-data.sql"})
+    @Sql(statements = {
+            "INSERT INTO tb_staff_account (user_id, password, name, role, affiliation, created_at, updated_at) VALUES (1, 'pw', '표준성', 'ADMIN', '운영진', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            "INSERT INTO tb_staff_account (user_id, password, name, role, affiliation, created_at, updated_at) VALUES (2, 'pw', '양병현', 'ADMIN', '운영진', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            "INSERT INTO tb_staff_account (user_id, password, name, role, affiliation, created_at, updated_at) VALUES (3, 'pw', '김동현', 'ADMIN', '운영진', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+    })
+    void movingTeamMembersDisbandsAnEmptiedTeam() {
+        Long hackathonId = createDefaultHackathon();
+        registerParticipant(hackathonId, 1L);
+        registerParticipant(hackathonId, 2L);
+        registerParticipant(hackathonId, 3L);
+        AdminTeamResponse sourceTeam = hackathonService.createManagedTeam(
+                hackathonId,
+                new CreateManagedTeamRequest("스터디A팀", CompetitionType.HACKATHON, List.of(1L, 2L), 1L)
+        );
+        AdminTeamResponse targetTeam = hackathonService.createManagedTeam(
+                hackathonId,
+                new CreateManagedTeamRequest("자율1팀", CompetitionType.HACKATHON, List.of(3L), 3L)
+        );
+
+        hackathonService.setManagedTeamMembers(
+                hackathonId,
+                targetTeam.hackathonTeamId(),
+                new SetTeamMembersRequest(List.of(1L, 2L, 3L), 2L)
+        );
+
+        assertThat(hackathonService.getAdminTeams(hackathonId))
+                .extracting(AdminTeamResponse::hackathonTeamId)
+                .containsExactly(targetTeam.hackathonTeamId());
+        assertThat(hackathonRepository.findTeamMembers(sourceTeam.hackathonTeamId())).isEmpty();
+        List<TeamMemberResponse> targetMembers = hackathonService.getAdminTeams(hackathonId).get(0).members();
+        assertThat(targetMembers).hasSize(3);
+        assertThat(targetMembers)
+                .filteredOn(member -> member.role().name().equals("LEADER"))
+                .extracting(TeamMemberResponse::userId)
+                .containsExactly(2L);
+    }
+
+    @Test
     @DisplayName("해커톤 진행 중에도 팀장은 팀 정보를 수정할 수 있다")
     @Sql({"/sql/user-test-data.sql"})
     @Sql(statements = {
             "INSERT INTO tb_staff_account (user_id, password, name, role, affiliation, created_at, updated_at) VALUES (1, 'pw', '표준성', 'ADMIN', '운영진', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
     })
-    void updateTeamDuringInProgress() {
+    void participantCannotUpdateManagedTeam() {
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
-        TeamResponse team = hackathonService.createTeam(
+        registerParticipant(hackathonId, 1L);
+        TeamResponse team = createTeam(
                 hackathonId,
                 1L,
                 new CreateTeamRequest("팀 A", "기존 주제", "기존 소개", CompetitionType.HACKATHON, 4)
         );
         hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.IN_PROGRESS);
 
-        TeamResponse updated = hackathonService.updateTeam(
+        assertThatThrownBy(() -> hackathonService.updateTeam(
                 hackathonId,
                 team.hackathonTeamId(),
                 1L,
                 new UpdateTeamRequest("팀 B", "새 주제", "새 소개", CompetitionType.HACKATHON, 5)
-        );
-
-        assertThat(updated.name()).isEqualTo("팀 B");
-        assertThat(updated.topic()).isEqualTo("새 주제");
-        assertThat(updated.description()).isEqualTo("새 소개");
-        assertThat(updated.competitionType()).isEqualTo(CompetitionType.HACKATHON);
-        assertThat(updated.maxMembers()).isEqualTo(5);
+        )).hasMessage(ErrorCode.HACKATHON_INVALID_STATUS.getMessage());
     }
 
     @Test
@@ -177,9 +269,8 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     })
     void updateTeamDuringJudgingFails() {
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
-        TeamResponse team = hackathonService.createTeam(
+        registerParticipant(hackathonId, 1L);
+        TeamResponse team = createTeam(
                 hackathonId,
                 1L,
                 new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4)
@@ -217,8 +308,6 @@ public class HackathonServiceTest extends DefaultMockitoTest {
                 "장소",
                 now.minusDays(2),
                 now.plusDays(1),
-                now.plusDays(1),
-                now.plusDays(2),
                 now.plusDays(3),
                 now.plusDays(4)
         ))).hasMessage(ErrorCode.HACKATHON_ALREADY_EXISTS.getMessage());
@@ -239,8 +328,6 @@ public class HackathonServiceTest extends DefaultMockitoTest {
                 "장소",
                 now.minusDays(2),
                 now.plusDays(1),
-                now.plusDays(1),
-                now.plusDays(2),
                 now.plusDays(3),
                 now.plusDays(4)
         )).hackathonId();
@@ -259,7 +346,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     })
     void deletedHackathonParticipantsAreExcludedFromCertificateEligibility() {
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
+        registerParticipant(hackathonId, 1L);
 
         assertThat(hackathonRepository.findRegisteredUserIdsBySemester(2026, 2)).containsExactly(1L);
 
@@ -274,8 +361,7 @@ public class HackathonServiceTest extends DefaultMockitoTest {
         LocalDateTime now = LocalDateTime.now();
         hackathonRepository.saveEvent(HackathonEvent.create(
                 2025, 2, 1, "기존 해커톤", "설명", "장소",
-                now.minusDays(2), now.plusDays(1), now.plusDays(1), now.plusDays(2),
-                now.plusDays(3), now.plusDays(4)
+                now.minusDays(2), now.plusDays(1), now.plusDays(3), now.plusDays(4)
         ));
 
         Long hackathonId = hackathonService.createHackathon(new CreateHackathonRequest(
@@ -286,8 +372,6 @@ public class HackathonServiceTest extends DefaultMockitoTest {
                 "장소",
                 now.minusDays(2),
                 now.plusDays(1),
-                now.plusDays(1),
-                now.plusDays(2),
                 now.plusDays(3),
                 now.plusDays(4)
         )).hackathonId();
@@ -308,8 +392,6 @@ public class HackathonServiceTest extends DefaultMockitoTest {
                 "장소",
                 now.minusDays(2),
                 now.plusDays(1),
-                now.plusDays(1),
-                now.plusDays(2),
                 now.plusDays(3),
                 now.plusDays(4)
         ));
@@ -322,8 +404,6 @@ public class HackathonServiceTest extends DefaultMockitoTest {
                 "장소",
                 now.minusDays(2),
                 now.plusDays(1),
-                now.plusDays(1),
-                now.plusDays(2),
                 now.plusDays(3),
                 now.plusDays(4)
         )).getId();
@@ -337,8 +417,6 @@ public class HackathonServiceTest extends DefaultMockitoTest {
                 "장소",
                 now.minusDays(2),
                 now.plusDays(1),
-                now.plusDays(1),
-                now.plusDays(2),
                 now.plusDays(3),
                 now.plusDays(4)
         )).hackathonId();
@@ -351,18 +429,17 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     void changeStatusRequiresNextFlow() {
         Long hackathonId = createDefaultHackathon();
 
-        assertThatThrownBy(() -> hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.IN_PROGRESS))
+        assertThatThrownBy(() -> hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.JUDGING))
                 .hasMessage(ErrorCode.HACKATHON_INVALID_STATUS.getMessage());
-
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
+        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.IN_PROGRESS);
 
         assertThatThrownBy(() -> hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.RECRUITING))
                 .hasMessage(ErrorCode.HACKATHON_INVALID_STATUS.getMessage());
     }
 
     @Test
-    @DisplayName("팀 빌딩 시작 시간이 지나면 모집 상태가 자동으로 팀 빌딩으로 전환되고 참가 등록은 막힌다")
-    void autoPromoteToTeamBuildingAfterRecruitmentEnds() {
+    @DisplayName("모집 마감 뒤에도 대회 시작 전까지 모집 상태를 유지하며 참가 등록은 막힌다")
+    void recruitmentClosesBeforeEventStatusChanges() {
         LocalDateTime now = LocalDateTime.now();
         Long hackathonId = hackathonService.createHackathon(new CreateHackathonRequest(
                 2026,
@@ -372,15 +449,13 @@ public class HackathonServiceTest extends DefaultMockitoTest {
                 "장소",
                 now.minusDays(2),
                 now.minusHours(1),
-                now.minusHours(1),
-                now.plusDays(1),
                 now.plusDays(2),
                 now.plusDays(3)
         )).hackathonId();
 
         assertThat(hackathonService.getHackathon(hackathonId).status())
-                .isEqualTo(HackathonStatus.TEAM_BUILDING);
-        assertThatThrownBy(() -> hackathonService.registerParticipant(hackathonId, 1L))
+                .isEqualTo(HackathonStatus.RECRUITING);
+        assertThatThrownBy(() -> registerParticipant(hackathonId, 1L))
                 .hasMessage(ErrorCode.HACKATHON_REGISTRATION_CLOSED.getMessage());
     }
 
@@ -396,8 +471,6 @@ public class HackathonServiceTest extends DefaultMockitoTest {
                 "장소",
                 now.minusDays(4),
                 now.minusDays(3),
-                now.minusDays(3),
-                now.minusDays(2),
                 now.minusDays(2),
                 now.minusDays(1)
         )).hackathonId();
@@ -415,9 +488,8 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     })
     void teamReadRequiresParticipant() {
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
-        hackathonService.createTeam(hackathonId, 1L, new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
+        registerParticipant(hackathonId, 1L);
+        createTeam(hackathonId, 1L, new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
 
         assertThat(hackathonService.getTeamsForParticipant(hackathonId, 1L)).hasSize(1);
         assertThatThrownBy(() -> hackathonService.getTeamsForParticipant(hackathonId, 2L))
@@ -425,27 +497,23 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     }
 
     @Test
-    @DisplayName("팀 해산 시 대기 중인 가입 신청을 취소하고 팀원 레코드를 제거한다")
+    @DisplayName("운영진이 팀을 삭제하면 팀원 배정이 제거된다")
     @Sql({"/sql/user-test-data.sql"})
     @Sql(statements = {
             "INSERT INTO tb_staff_account (user_id, password, name, role, affiliation, created_at, updated_at) VALUES (1, 'pw', '표준성', 'ADMIN', '운영진', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
             "INSERT INTO tb_staff_account (user_id, password, name, role, affiliation, created_at, updated_at) VALUES (2, 'pw', '양병현', 'ADMIN', '운영진', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
     })
-    void disbandTeamCancelsPendingJoinRequests() {
+    void adminDeleteTeamRemovesTeamMembers() {
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
-        hackathonService.registerParticipant(hackathonId, 2L);
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
-        TeamResponse team = hackathonService.createTeam(hackathonId, 1L, new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
-        hackathonService.createJoinRequest(hackathonId, team.hackathonTeamId(), 2L, new CreateJoinRequest("함께하고 싶습니다"));
+        registerParticipant(hackathonId, 1L);
+        TeamResponse team = createTeam(hackathonId, 1L, new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
 
-        hackathonService.disbandTeam(hackathonId, team.hackathonTeamId(), 1L);
+        hackathonService.deleteTeamByAdmin(hackathonId, team.hackathonTeamId());
 
-        assertThat(hackathonRepository.findJoinRequests(team.hackathonTeamId(), JoinRequestStatus.PENDING)).isEmpty();
-        assertThat(hackathonRepository.findJoinRequests(team.hackathonTeamId(), JoinRequestStatus.CANCELED)).hasSize(1);
         assertThat(hackathonRepository.findTeamMembers(team.hackathonTeamId())).isEmpty();
-        assertThat(hackathonService.createTeam(hackathonId, 1L, new CreateTeamRequest("팀 B", null, null, CompetitionType.HACKATHON, 4)).name())
-                .isEqualTo("팀 B");
+        assertThat(hackathonService.getTeamsForParticipant(hackathonId, 1L)).isEmpty();
+        assertThat(createTeam(hackathonId, 1L, new CreateTeamRequest("팀 B", null, null, CompetitionType.HACKATHON, 4))
+                .members()).hasSize(1);
     }
 
     @Test
@@ -458,9 +526,8 @@ public class HackathonServiceTest extends DefaultMockitoTest {
         when(filePort.uploadFile(any(MultipartFile.class), anyString()))
                 .thenReturn("hackathons/2025-2/presentation-v1.pdf");
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
-        TeamResponse team = hackathonService.createTeam(hackathonId, 1L, new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
+        registerParticipant(hackathonId, 1L);
+        TeamResponse team = createTeam(hackathonId, 1L, new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
         hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.IN_PROGRESS);
         SubmissionRequest createRequest = new SubmissionRequest(
                 "프로젝트",
@@ -508,9 +575,8 @@ public class HackathonServiceTest extends DefaultMockitoTest {
         when(filePort.uploadFile(any(MultipartFile.class), anyString()))
                 .thenReturn("hackathons/2025-2/presentation-v1.pdf", "hackathons/2025-2/presentation-v2.pdf");
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
-        TeamResponse team = hackathonService.createTeam(hackathonId, 1L, new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
+        registerParticipant(hackathonId, 1L);
+        TeamResponse team = createTeam(hackathonId, 1L, new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
         hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.IN_PROGRESS);
         SubmissionRequest request = new SubmissionRequest(
                 "프로젝트",
@@ -554,9 +620,8 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     })
     void createSubmissionRejectsTooLongTechStack() {
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
-        TeamResponse team = hackathonService.createTeam(hackathonId, 1L, new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
+        registerParticipant(hackathonId, 1L);
+        TeamResponse team = createTeam(hackathonId, 1L, new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
         hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.IN_PROGRESS);
 
         SubmissionRequest request = new SubmissionRequest(
@@ -586,9 +651,8 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     })
     void createSubmissionNormalizesKnownTechStacksAndAllowsCustomTechStack() {
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
-        TeamResponse team = hackathonService.createTeam(hackathonId, 1L,
+        registerParticipant(hackathonId, 1L);
+        TeamResponse team = createTeam(hackathonId, 1L,
                 new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
         hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.IN_PROGRESS);
 
@@ -619,9 +683,8 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     })
     void createSubmissionIgnoresBlankTechStacks() {
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
-        TeamResponse team = hackathonService.createTeam(hackathonId, 1L,
+        registerParticipant(hackathonId, 1L);
+        TeamResponse team = createTeam(hackathonId, 1L,
                 new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
         hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.IN_PROGRESS);
 
@@ -644,9 +707,8 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     })
     void createSubmissionRejectsTooManyTechStacks() {
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
-        TeamResponse team = hackathonService.createTeam(hackathonId, 1L, new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
+        registerParticipant(hackathonId, 1L);
+        TeamResponse team = createTeam(hackathonId, 1L, new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
         hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.IN_PROGRESS);
 
         SubmissionRequest request = new SubmissionRequest(
@@ -681,14 +743,17 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     void getArchiveSubmissionsPrioritizesMajorAwards() {
         Long hackathonId = createDefaultHackathon();
         for (long userId = 1; userId <= 5; userId++) {
-            hackathonService.registerParticipant(hackathonId, userId);
+            registerParticipant(
+                    hackathonId,
+                    userId,
+                    userId == 4 ? CompetitionType.IDEATHON : CompetitionType.HACKATHON
+            );
         }
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
-        TeamResponse normalTeam = hackathonService.createTeam(hackathonId, 1L, new CreateTeamRequest("코드 조립단", null, null, CompetitionType.HACKATHON, 4));
-        TeamResponse excellenceTeam = hackathonService.createTeam(hackathonId, 2L, new CreateTeamRequest("우수상 팀", null, null, CompetitionType.HACKATHON, 4));
-        TeamResponse grandPrizeTeam = hackathonService.createTeam(hackathonId, 3L, new CreateTeamRequest("대상 팀", null, null, CompetitionType.HACKATHON, 4));
-        TeamResponse ideathonTeam = hackathonService.createTeam(hackathonId, 4L, new CreateTeamRequest("아이디어톤 팀", null, null, CompetitionType.IDEATHON, 4));
-        TeamResponse topExcellenceTeam = hackathonService.createTeam(hackathonId, 5L, new CreateTeamRequest("최우수상 팀", null, null, CompetitionType.HACKATHON, 4));
+        TeamResponse normalTeam = createTeam(hackathonId, 1L, new CreateTeamRequest("코드 조립단", null, null, CompetitionType.HACKATHON, 4));
+        TeamResponse excellenceTeam = createTeam(hackathonId, 2L, new CreateTeamRequest("우수상 팀", null, null, CompetitionType.HACKATHON, 4));
+        TeamResponse grandPrizeTeam = createTeam(hackathonId, 3L, new CreateTeamRequest("대상 팀", null, null, CompetitionType.HACKATHON, 4));
+        TeamResponse ideathonTeam = createTeam(hackathonId, 4L, new CreateTeamRequest("아이디어톤 팀", null, null, CompetitionType.IDEATHON, 4));
+        TeamResponse topExcellenceTeam = createTeam(hackathonId, 5L, new CreateTeamRequest("최우수상 팀", null, null, CompetitionType.HACKATHON, 4));
 
         hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.IN_PROGRESS);
         createSubmission(hackathonId, normalTeam, 1L, "일반 프로젝트");
@@ -716,9 +781,10 @@ public class HackathonServiceTest extends DefaultMockitoTest {
                 "일반 프로젝트"
         );
 
-        assertThat(hackathonService.getArchiveSubmissions(hackathonId, "조립단", null))
+        assertThat(hackathonService.getArchiveSubmissions(hackathonId, "팀 1", null))
                 .extracting(SubmissionResponse::projectName)
                 .containsExactly("일반 프로젝트");
+        assertThat(hackathonService.getArchiveSubmissions(hackathonId, "조립단", null)).isEmpty();
     }
 
     @Test
@@ -727,23 +793,19 @@ public class HackathonServiceTest extends DefaultMockitoTest {
         LocalDateTime now = LocalDateTime.now();
         Long firstRound = hackathonRepository.saveEvent(HackathonEvent.create(
                 2025, 2, 1, "봄 해커톤", "설명", "캠퍼스",
-                now.minusDays(2), now.plusDays(1), now.plusDays(1), now.plusDays(2),
-                now.plusDays(3), now.plusDays(4)
+                now.minusDays(2), now.plusDays(1), now.plusDays(3), now.plusDays(4)
         )).getId();
         Long secondRound = hackathonRepository.saveEvent(HackathonEvent.create(
                 2026, 1, 2, "여름 해커톤", "설명", "캠퍼스",
-                now.minusDays(2), now.plusDays(1), now.plusDays(1), now.plusDays(2),
-                now.plusDays(3), now.plusDays(4)
+                now.minusDays(2), now.plusDays(1), now.plusDays(3), now.plusDays(4)
         )).getId();
         Long thirdRound = hackathonService.createHackathon(new CreateHackathonRequest(
                 2026, 2, "가을 해커톤", "설명", "운동장",
-                now.minusDays(2), now.plusDays(1), now.plusDays(1), now.plusDays(2),
-                now.plusDays(3), now.plusDays(4)
+                now.minusDays(2), now.plusDays(1), now.plusDays(3), now.plusDays(4)
         )).hackathonId();
         hackathonRepository.saveEvent(HackathonEvent.create(
                 2027, 1, 10, "겨울 해커톤", "설명", "강의실",
-                now.minusDays(2), now.plusDays(1), now.plusDays(1), now.plusDays(2),
-                now.plusDays(3), now.plusDays(4)
+                now.minusDays(2), now.plusDays(1), now.plusDays(3), now.plusDays(4)
         ));
         assertThat(searchHackathonIds("1")).containsExactly(firstRound);
         assertThat(searchHackathonIds("2")).containsExactly(secondRound);
@@ -765,12 +827,11 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     })
     void participantEvaluationRules() {
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 2L);
-        hackathonService.registerParticipant(hackathonId, 3L);
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
+        registerParticipant(hackathonId, 2L);
+        registerParticipant(hackathonId, 3L);
 
-        TeamResponse teamA = hackathonService.createTeam(hackathonId, 2L, new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
-        TeamResponse teamB = hackathonService.createTeam(hackathonId, 3L, new CreateTeamRequest("팀 B", null, null, CompetitionType.HACKATHON, 4));
+        TeamResponse teamA = createTeam(hackathonId, 2L, new CreateTeamRequest("팀 A", null, null, CompetitionType.HACKATHON, 4));
+        TeamResponse teamB = createTeam(hackathonId, 3L, new CreateTeamRequest("팀 B", null, null, CompetitionType.HACKATHON, 4));
 
         hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.IN_PROGRESS);
         SubmissionRequest submissionRequest = new SubmissionRequest(
@@ -818,13 +879,12 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     })
     void evaluationsUseCriteriaForTheTargetTeamCompetitionType() {
         Long hackathonId = createDefaultHackathon();
-        hackathonService.registerParticipant(hackathonId, 1L);
-        hackathonService.registerParticipant(hackathonId, 2L);
-        hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.TEAM_BUILDING);
+        registerParticipant(hackathonId, 1L);
+        registerParticipant(hackathonId, 2L, CompetitionType.IDEATHON);
 
-        TeamResponse hackathonTeam = hackathonService.createTeam(
+        TeamResponse hackathonTeam = createTeam(
                 hackathonId, 1L, new CreateTeamRequest("해커톤 팀", null, null, CompetitionType.HACKATHON, 4));
-        TeamResponse ideathonTeam = hackathonService.createTeam(
+        TeamResponse ideathonTeam = createTeam(
                 hackathonId, 2L, new CreateTeamRequest("아이디어톤 팀", null, null, CompetitionType.IDEATHON, 4));
 
         hackathonService.changeHackathonStatus(hackathonId, HackathonStatus.IN_PROGRESS);
@@ -900,6 +960,36 @@ public class HackathonServiceTest extends DefaultMockitoTest {
         assertThat(hackathonService.getCriteria(hackathonId)).hasSize(3);
     }
 
+    private ParticipantResponse registerParticipant(Long hackathonId, Long userId) {
+        return registerParticipant(hackathonId, userId, CompetitionType.HACKATHON);
+    }
+
+    private ParticipantResponse registerParticipant(
+            Long hackathonId,
+            Long userId,
+            CompetitionType competitionType
+    ) {
+        return hackathonService.registerParticipant(
+                hackathonId,
+                userId,
+                new RegisterParticipantRequest(competitionType, false, null)
+        );
+    }
+
+    private TeamResponse createTeam(Long hackathonId, Long userId, CreateTeamRequest request) {
+        AdminTeamResponse team = hackathonService.createManagedTeam(
+                hackathonId,
+                new CreateManagedTeamRequest(
+                        request.name(),
+                        request.competitionType(),
+                        List.of(userId),
+                        userId
+                )
+        );
+        hackathonService.updateTeamConfirmation(hackathonId, team.hackathonTeamId(), true);
+        return hackathonService.getMyTeam(hackathonId, userId);
+    }
+
     private SubmissionResponse createSubmission(Long hackathonId, TeamResponse team, Long userId, String projectName) {
         return hackathonService.createSubmission(
                 hackathonId,
@@ -928,8 +1018,6 @@ public class HackathonServiceTest extends DefaultMockitoTest {
                 "장소",
                 now.minusDays(2),
                 now.plusDays(1),
-                now.plusDays(1),
-                now.plusDays(2),
                 now.plusDays(3),
                 now.plusDays(4)
         )).hackathonId();
