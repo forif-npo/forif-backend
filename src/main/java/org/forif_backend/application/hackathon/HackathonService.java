@@ -500,8 +500,8 @@ public class HackathonService {
             });
         }
 
+        affectedTeams.values().forEach(team -> hackathonRepository.deleteTeamMembersByTeamId(team.getId()));
         for (HackathonTeam affected : affectedTeams.values()) {
-            hackathonRepository.deleteTeamMembersByTeamId(affected.getId());
             List<Long> memberIds = nextMembersByTeam.getOrDefault(affected.getId(), List.of());
             if (memberIds.isEmpty()) {
                 disbandTeam(affected);
