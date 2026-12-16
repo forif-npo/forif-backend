@@ -162,6 +162,7 @@ public class StudyQueryRepository {
                 .where(
                         study.actYear.eq(year),
                         study.actSemester.eq(semester),
+                        study.autonomousFlag.isNull().or(study.autonomousFlag.isFalse()),
                         study.studyStatus.in(StudyStatus.APPROVED, StudyStatus.STARTED),
                         study.primaryMentor.id.in(userIds).or(study.secondaryMentor.id.in(userIds))
                 )
@@ -354,6 +355,7 @@ public class StudyQueryRepository {
                         mentorId.in(userIds),
                         yearEq(year),
                         semesterEq(semester),
+                        study.autonomousFlag.isNull().or(study.autonomousFlag.isFalse()),
                         study.studyStatus.in(StudyStatus.APPROVED, StudyStatus.STARTED)
                 )
                 .orderBy(study.studyName.asc())
@@ -376,6 +378,7 @@ public class StudyQueryRepository {
                 .where(
                         yearEq(year),
                         semesterEq(semester),
+                        study.autonomousFlag.isNull().or(study.autonomousFlag.isFalse()),
                         study.studyStatus.in(StudyStatus.APPROVED, StudyStatus.STARTED),
                         study.primaryMentor.id.eq(mentorUser.id)
                                 .or(study.secondaryMentor.id.eq(mentorUser.id))
@@ -398,6 +401,7 @@ public class StudyQueryRepository {
                         .where(
                                 year == null ? null : mentorSearchStudy.actYear.eq(year),
                                 semester == null ? null : mentorSearchStudy.actSemester.eq(semester),
+                                mentorSearchStudy.autonomousFlag.isNull().or(mentorSearchStudy.autonomousFlag.isFalse()),
                                 mentorSearchStudy.studyStatus.in(StudyStatus.APPROVED, StudyStatus.STARTED),
                                 mentorSearchStudy.studyName.containsIgnoreCase(search),
                                 mentorSearchStudy.primaryMentor.id.eq(mentorUser.id)
@@ -438,6 +442,8 @@ public class StudyQueryRepository {
                 .where(
                         study.actYear.eq(year),
                         study.actSemester.eq(semester),
+                        study.autonomousFlag.isNull().or(study.autonomousFlag.isFalse()),
+                        study.studyStatus.in(StudyStatus.APPROVED, StudyStatus.STARTED),
                         study.primaryMentor.id.in(userIds).or(study.secondaryMentor.id.in(userIds))
                 )
                 .orderBy(study.studyName.asc())

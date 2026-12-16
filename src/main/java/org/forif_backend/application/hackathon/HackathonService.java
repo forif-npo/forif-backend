@@ -294,10 +294,16 @@ public class HackathonService {
         Map<Long, List<ParticipantStudyResponse>> studiesByUserId = new HashMap<>();
         for (Long userId : userIds) {
             List<ParticipantStudyResponse> studies = new ArrayList<>();
-            menteeStudies.getOrDefault(userId, List.of())
-                    .forEach(study -> studies.add(ParticipantStudyResponse.of(study, ParticipantStudyRole.MENTEE)));
-            mentorStudies.getOrDefault(userId, List.of())
-                    .forEach(study -> studies.add(ParticipantStudyResponse.of(study, ParticipantStudyRole.MENTOR)));
+            List<Study> mentoredStudies = mentorStudies.getOrDefault(userId, List.of());
+            if (!mentoredStudies.isEmpty()) {
+                // A mentor belongs to their own study for hackathon grouping, even if their
+                // enrollment record places them in the autonomous study.
+                mentoredStudies.forEach(study ->
+                        studies.add(ParticipantStudyResponse.of(study, ParticipantStudyRole.MENTOR)));
+            } else {
+                menteeStudies.getOrDefault(userId, List.of())
+                        .forEach(study -> studies.add(ParticipantStudyResponse.of(study, ParticipantStudyRole.MENTEE)));
+            }
 
             if (!studies.isEmpty()) {
                 studiesByUserId.put(userId, studies);
