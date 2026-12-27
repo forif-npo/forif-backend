@@ -20,8 +20,8 @@
 
 | 항목 | 값 |
 |---|---|
-| 파일 하나 | 최대 5MB |
-| 요청 전체 | 최대 20MB |
+| 파일 하나 | 최대 50MB |
+| 요청 전체 | 최대 256MB |
 
 초과하면 `INVALID_FILE_ATTACHMENT`(400) 입니다. 파일이 필요한 엔드포인트는 `consumes = multipart/form-data` 를 명시합니다. 일부 경로(`PATCH /api/v1/admin/studies/{studyId}`, `POST /api/v1/products/applications`)는 같은 경로에 JSON 용과 multipart 용 핸들러를 `consumes` 로 분기해 둘 다 제공합니다.
 

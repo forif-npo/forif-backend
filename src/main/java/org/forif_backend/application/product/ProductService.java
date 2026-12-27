@@ -43,7 +43,7 @@ public class ProductService {
     );
 
     private static final String THUMBNAIL_DIRECTORY = "products/thumbnails";
-    private static final long MAX_THUMBNAIL_SIZE = 5 * 1024 * 1024; // 5MB
+    private static final long MAX_THUMBNAIL_SIZE = 50 * 1024 * 1024; // 50MB
 
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
