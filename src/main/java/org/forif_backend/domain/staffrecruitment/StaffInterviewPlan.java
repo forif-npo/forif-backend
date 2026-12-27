@@ -63,7 +63,7 @@ public class StaffInterviewPlan extends BaseTimeEntity {
     @Column(length = MAX_GUIDE_LENGTH)
     private String guide;
 
-    /** 회장단이 면접 일정을 확정한 시각. 확정 뒤에도 면접 시각은 옮길 수 있다. */
+    /** 회장단이 면접 일정을 확정한 시각. 확정 취소 전에는 일정을 바꿀 수 없다. */
     @Column(name = "schedule_confirmed_at")
     private LocalDateTime scheduleConfirmedAt;
 
@@ -101,18 +101,12 @@ public class StaffInterviewPlan extends BaseTimeEntity {
         validateHours(startHour, endHour);
         validateSlotMinutes(slotMinutes);
         validateGuide(guide);
-        boolean timeRangeChanged = this.startHour != startHour || this.endHour != endHour
-                || this.slotMinutes != slotMinutes;
-        Set<LocalDate> previousDates = new LinkedHashSet<>(candidateDates());
         this.startHour = startHour;
         this.endHour = endHour;
         this.slotMinutes = slotMinutes;
         this.required = required;
         this.guide = guide;
         replaceDates(dates);
-        if (timeRangeChanged || !previousDates.equals(new LinkedHashSet<>(candidateDates()))) {
-            this.scheduleConfirmedAt = null;
-        }
     }
 
     /**
@@ -149,6 +143,10 @@ public class StaffInterviewPlan extends BaseTimeEntity {
     /** 면접 일정을 확정한다. 다시 확정하면 확정 시각을 새로 기록한다. */
     public void confirmSchedule(LocalDateTime now) {
         this.scheduleConfirmedAt = now;
+    }
+
+    public void cancelScheduleConfirmation() {
+        this.scheduleConfirmedAt = null;
     }
 
     public boolean isScheduleConfirmed() {

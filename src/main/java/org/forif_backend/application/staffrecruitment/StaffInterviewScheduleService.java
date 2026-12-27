@@ -51,6 +51,7 @@ public class StaffInterviewScheduleService {
     public StaffInterviewScheduleDetail replaceHostSlots(Integer recruitmentId, List<Slot> requested) {
         StaffRecruitment recruitment = requireClosed(recruitmentId);
         StaffInterviewPlan plan = requirePlan(recruitmentId);
+        requireEditable(recruitment, plan);
 
         Set<Slot> wanted = new LinkedHashSet<>(requested == null ? List.of() : requested);
         wanted.forEach(slot -> requireCovered(plan, slot.date(), slot.startMinute()));
@@ -84,6 +85,7 @@ public class StaffInterviewScheduleService {
                                                LocalDate date, int startMinute) {
         StaffRecruitment recruitment = requireClosed(recruitmentId);
         StaffInterviewPlan plan = requirePlan(recruitmentId);
+        requireEditable(recruitment, plan);
         requireCovered(plan, date, startMinute);
         StaffApplication application = requireApplication(recruitmentId, applicationId);
 
@@ -110,8 +112,9 @@ public class StaffInterviewScheduleService {
 
     @Transactional
     public StaffInterviewScheduleDetail unassign(Integer recruitmentId, Integer applicationId) {
-        requireClosed(recruitmentId);
+        StaffRecruitment recruitment = requireClosed(recruitmentId);
         StaffInterviewPlan plan = requirePlan(recruitmentId);
+        requireEditable(recruitment, plan);
         requireApplication(recruitmentId, applicationId);
 
         staffInterviewScheduleRepository.findAssignmentByApplicationId(applicationId)
@@ -120,16 +123,29 @@ public class StaffInterviewScheduleService {
         return detail(recruitmentId, plan);
     }
 
-    /**
-     * 면접 일정을 확정한다. 배정하지 못한 지원자가 있어도 확정할 수 있다.
-     * 그 지원자는 면접 일시가 비어 있는 채로 넘어가고, 회장단이 나중에 정한다.
-     */
+    /** 배정하지 못한 지원자가 있어도 면접 일정을 확정할 수 있다. */
     @Transactional
     public StaffInterviewScheduleDetail confirm(Integer recruitmentId) {
-        requireClosed(recruitmentId);
+        StaffRecruitment recruitment = requireClosed(recruitmentId);
         StaffInterviewPlan plan = requirePlan(recruitmentId);
-        plan.confirmSchedule(LocalDateTime.now());
-        staffInterviewPlanRepository.flush();
+        requireResultsNotFinalized(recruitment);
+        if (!plan.isScheduleConfirmed()) {
+            plan.confirmSchedule(LocalDateTime.now());
+            staffInterviewPlanRepository.flush();
+        }
+        return detail(recruitmentId, plan);
+    }
+
+    /** 면접 결과가 확정되기 전에는 일정 확정을 취소하고 다시 조율할 수 있다. */
+    @Transactional
+    public StaffInterviewScheduleDetail cancelConfirmation(Integer recruitmentId) {
+        StaffRecruitment recruitment = requireClosed(recruitmentId);
+        StaffInterviewPlan plan = requirePlan(recruitmentId);
+        requireResultsNotFinalized(recruitment);
+        if (plan.isScheduleConfirmed()) {
+            plan.cancelScheduleConfirmation();
+            staffInterviewPlanRepository.flush();
+        }
         return detail(recruitmentId, plan);
     }
 
@@ -170,7 +186,8 @@ public class StaffInterviewScheduleService {
                 .toList();
 
         return new StaffInterviewScheduleDetail(
-                StaffInterviewPlanDetail.from(plan), hostSlots, applicants, plan.getScheduleConfirmedAt());
+                StaffInterviewPlanDetail.from(plan), hostSlots, applicants, plan.getScheduleConfirmedAt(),
+                plan.getRecruitment().getInterviewResultsFinalizedAt() != null);
     }
 
     private StaffRecruitment requireRecruitment(Integer recruitmentId) {
@@ -191,6 +208,19 @@ public class StaffInterviewScheduleService {
     private StaffInterviewPlan requirePlan(Integer recruitmentId) {
         return staffInterviewPlanRepository.findByRecruitmentId(recruitmentId)
                 .orElseThrow(() -> new ForifException(ErrorCode.STAFF_INTERVIEW_PLAN_NOT_FOUND));
+    }
+
+    private void requireEditable(StaffRecruitment recruitment, StaffInterviewPlan plan) {
+        requireResultsNotFinalized(recruitment);
+        if (plan.isScheduleConfirmed()) {
+            throw new ForifException(ErrorCode.STAFF_INTERVIEW_SCHEDULE_CONFIRMED);
+        }
+    }
+
+    private void requireResultsNotFinalized(StaffRecruitment recruitment) {
+        if (recruitment.getInterviewResultsFinalizedAt() != null) {
+            throw new ForifException(ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
+        }
     }
 
     private StaffApplication requireApplication(Integer recruitmentId, Integer applicationId) {

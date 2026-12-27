@@ -139,6 +139,7 @@ public enum ErrorCode {
     STAFF_RECRUITMENT_ACTIVE_CONFLICT(HttpStatus.CONFLICT, "FOR151-409", "이미 게시 중인 운영진 모집 회차가 있습니다."),
     STAFF_INTERVIEW_SLOT_TAKEN(HttpStatus.CONFLICT, "FOR168-409", "이미 다른 지원자가 배정된 면접 시간입니다."),
     STAFF_INTERVIEW_PLAN_HAS_ASSIGNMENTS(HttpStatus.CONFLICT, "FOR169-409", "배정된 지원자가 있어 면접 일정을 변경하거나 삭제할 수 없습니다."),
+    STAFF_INTERVIEW_SCHEDULE_CONFIRMED(HttpStatus.CONFLICT, "FOR185-409", "면접 일정 확정을 취소한 뒤 수정할 수 있습니다."),
     STAFF_INTERVIEW_QUESTION_ANSWERED(HttpStatus.CONFLICT, "FOR174-409", "답변이 적힌 면접 질문은 지울 수 없습니다. 내용을 고쳐 써 주세요."),
     STAFF_INTERVIEW_RESULTS_INCOMPLETE(HttpStatus.CONFLICT, "FOR175-409", "면접 결과가 정해지지 않은 지원자가 있습니다."),
     STAFF_INTERVIEW_RESULTS_FINALIZED(HttpStatus.CONFLICT, "FOR176-409", "최종 확정된 면접 결과는 변경할 수 없습니다."),

@@ -69,6 +69,7 @@ public class StaffInterviewPlanService {
 
         StaffInterviewPlan plan = staffInterviewPlanRepository.findByRecruitmentId(recruitmentId)
                 .map(existing -> {
+                    requireEditable(recruitment, existing);
                     if (expectedVersion == null || !expectedVersion.equals(existing.getVersion())) {
                         throw new ForifException(ErrorCode.DATA_INTEGRITY_VIOLATION);
                     }
@@ -78,6 +79,7 @@ public class StaffInterviewPlanService {
                     return existing;
                 })
                 .orElseGet(() -> {
+                    requireEditable(recruitment, null);
                     if (expectedVersion != null) {
                         throw new ForifException(ErrorCode.DATA_INTEGRITY_VIOLATION);
                     }
@@ -98,13 +100,25 @@ public class StaffInterviewPlanService {
     /** 면접을 받지 않기로 한 회차의 설정을 지운다. 이미 제출된 선택은 남는다. */
     @Transactional
     public void delete(Integer recruitmentId) {
-        staffRecruitmentRepository.findByIdForUpdate(recruitmentId)
+        StaffRecruitment recruitment = staffRecruitmentRepository.findByIdForUpdate(recruitmentId)
                 .orElseThrow(() -> new ForifException(ErrorCode.STAFF_RECRUITMENT_NOT_FOUND));
+        StaffInterviewPlan plan = staffInterviewPlanRepository.findByRecruitmentId(recruitmentId).orElse(null);
+        requireEditable(recruitment, plan);
         requireNoAssignments(recruitmentId);
         staffInterviewScheduleRepository.deleteHostSlots(
                 staffInterviewScheduleRepository.findHostSlots(recruitmentId));
-        staffInterviewPlanRepository.findByRecruitmentId(recruitmentId)
-                .ifPresent(staffInterviewPlanRepository::delete);
+        if (plan != null) {
+            staffInterviewPlanRepository.delete(plan);
+        }
+    }
+
+    private void requireEditable(StaffRecruitment recruitment, StaffInterviewPlan plan) {
+        if (recruitment.getInterviewResultsFinalizedAt() != null) {
+            throw new ForifException(ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
+        }
+        if (plan != null && plan.isScheduleConfirmed()) {
+            throw new ForifException(ErrorCode.STAFF_INTERVIEW_SCHEDULE_CONFIRMED);
+        }
     }
 
     private void requireNoAssignments(Integer recruitmentId) {

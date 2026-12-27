@@ -232,6 +232,68 @@ class StaffInterviewScheduleServiceTest {
     }
 
     @Test
+    void 일정_확정_중에는_배정과_가능_시간을_변경할_수_없다() {
+        StaffRecruitment recruitment = recruitment(true);
+        StaffInterviewPlan plan = plan(recruitment);
+        plan.confirmSchedule(LocalDateTime.now());
+        given(recruitment, plan);
+
+        assertThatThrownBy(() -> staffInterviewScheduleService.assign(RECRUITMENT_ID, FIRST_APPLICATION, DEC_1, NINE))
+                .isInstanceOf(ForifException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_SCHEDULE_CONFIRMED);
+        assertThatThrownBy(() -> staffInterviewScheduleService.unassign(RECRUITMENT_ID, FIRST_APPLICATION))
+                .isInstanceOf(ForifException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_SCHEDULE_CONFIRMED);
+        assertThatThrownBy(() -> staffInterviewScheduleService.replaceHostSlots(RECRUITMENT_ID, List.of()))
+                .isInstanceOf(ForifException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_SCHEDULE_CONFIRMED);
+        verify(staffInterviewScheduleRepository, never()).saveAssignment(any());
+    }
+
+    @Test
+    void 일정_확정을_취소하면_다시_배정할_수_있다() {
+        StaffRecruitment recruitment = recruitment(true);
+        StaffInterviewPlan plan = plan(recruitment);
+        plan.confirmSchedule(LocalDateTime.now());
+        given(recruitment, plan);
+        when(staffInterviewScheduleRepository.findAssignments(RECRUITMENT_ID)).thenReturn(List.of());
+
+        StaffInterviewScheduleDetail detail = staffInterviewScheduleService.cancelConfirmation(RECRUITMENT_ID);
+
+        assertThat(detail.confirmedAt()).isNull();
+        assertThat(detail.resultsFinalized()).isFalse();
+        assertThat(plan.isScheduleConfirmed()).isFalse();
+        StaffApplication first = application(recruitment, FIRST_APPLICATION, "가지원");
+        when(staffApplicationRepository.findDetailById(FIRST_APPLICATION)).thenReturn(Optional.of(first));
+        when(staffInterviewScheduleRepository.findAssignmentByApplicationId(FIRST_APPLICATION))
+                .thenReturn(Optional.empty());
+        staffInterviewScheduleService.assign(RECRUITMENT_ID, FIRST_APPLICATION, DEC_1, NINE);
+        verify(staffInterviewScheduleRepository).saveAssignment(any());
+    }
+
+    @Test
+    void 결과_확정_뒤에는_일정_변경과_확정_취소를_거절한다() {
+        StaffRecruitment recruitment = recruitment(true);
+        recruitment.finalizeInterviewResults(LocalDateTime.now());
+        StaffInterviewPlan plan = plan(recruitment);
+        plan.confirmSchedule(LocalDateTime.now());
+        given(recruitment, plan);
+
+        assertThat(staffInterviewScheduleService.getSchedule(RECRUITMENT_ID).resultsFinalized()).isTrue();
+
+        assertThatThrownBy(() -> staffInterviewScheduleService.assign(RECRUITMENT_ID, FIRST_APPLICATION, DEC_1, NINE))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
+        assertThatThrownBy(() -> staffInterviewScheduleService.unassign(RECRUITMENT_ID, FIRST_APPLICATION))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
+        assertThatThrownBy(() -> staffInterviewScheduleService.replaceHostSlots(RECRUITMENT_ID, List.of()))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
+        assertThatThrownBy(() -> staffInterviewScheduleService.cancelConfirmation(RECRUITMENT_ID))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
+        assertThatThrownBy(() -> staffInterviewScheduleService.confirm(RECRUITMENT_ID))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
+    }
+
+    @Test
     void 조회는_지원자마다_가능_시간과_배정_시각을_묶어_준다() {
         StaffRecruitment recruitment = recruitment(true);
         given(recruitment, plan(recruitment));

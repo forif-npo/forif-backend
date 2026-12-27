@@ -14,7 +14,8 @@ public record StaffInterviewScheduleDetail(
         StaffInterviewPlanDetail plan,
         List<Slot> hostSlots,
         List<Applicant> applicants,
-        LocalDateTime confirmedAt
+        LocalDateTime confirmedAt,
+        boolean resultsFinalized
 ) {
 
     public record Slot(LocalDate date, int startMinute) {

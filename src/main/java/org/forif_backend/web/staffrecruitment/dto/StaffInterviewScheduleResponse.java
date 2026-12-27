@@ -17,7 +17,8 @@ public record StaffInterviewScheduleResponse(
         StaffInterviewPlanResponse plan,
         List<SlotResponse> hostSlots,
         List<ApplicantResponse> applicants,
-        OffsetDateTime confirmedAt
+        OffsetDateTime confirmedAt,
+        boolean resultsFinalized
 ) {
 
     public record SlotResponse(LocalDate date, int startMinute) {
@@ -55,6 +56,7 @@ public record StaffInterviewScheduleResponse(
                                 applicant.availableSlots().stream().map(SlotResponse::from).toList(),
                                 SlotResponse.from(applicant.assignedSlot())))
                         .toList(),
-                StaffRecruitmentResponse.toOffset(detail.confirmedAt()));
+                StaffRecruitmentResponse.toOffset(detail.confirmedAt()),
+                detail.resultsFinalized());
     }
 }

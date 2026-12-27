@@ -153,7 +153,6 @@ class StaffInterviewPlanServiceTest {
     void 계획을_바꾸면_새_범위_밖의_회장단_가능_시간을_지운다() {
         StaffRecruitment recruitment = recruitment(true);
         StaffInterviewPlan plan = existingPlan(recruitment);
-        plan.confirmSchedule(LocalDateTime.now());
         StaffInterviewHostSlot invalid = StaffInterviewHostSlot.create(recruitment, FIRST_DATE, 9 * 60);
         StaffInterviewHostSlot valid = StaffInterviewHostSlot.create(recruitment, SECOND_DATE, 9 * 60);
         when(recruitmentRepository.findByIdForUpdate(RECRUITMENT_ID)).thenReturn(Optional.of(recruitment));
@@ -164,6 +163,38 @@ class StaffInterviewPlanServiceTest {
 
         verify(scheduleRepository).deleteHostSlots(List.of(invalid));
         assertThat(plan.isScheduleConfirmed()).isFalse();
+    }
+
+    @Test
+    void 일정_확정_중에는_계획을_수정하거나_삭제할_수_없다() {
+        StaffRecruitment recruitment = recruitment(true);
+        StaffInterviewPlan plan = existingPlan(recruitment);
+        plan.confirmSchedule(LocalDateTime.now());
+        when(recruitmentRepository.findByIdForUpdate(RECRUITMENT_ID)).thenReturn(Optional.of(recruitment));
+        when(planRepository.findByRecruitmentId(RECRUITMENT_ID)).thenReturn(Optional.of(plan));
+
+        assertThatThrownBy(() -> service.save(RECRUITMENT_ID, List.of(SECOND_DATE),
+                9, 22, 30, true, null, 2L))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_SCHEDULE_CONFIRMED);
+        assertThatThrownBy(() -> service.delete(RECRUITMENT_ID))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_SCHEDULE_CONFIRMED);
+        verify(planRepository, never()).delete(plan);
+    }
+
+    @Test
+    void 결과_확정_뒤에는_계획도_변경할_수_없다() {
+        StaffRecruitment recruitment = recruitment(true);
+        recruitment.close("면접 완료", LocalDateTime.now());
+        recruitment.finalizeInterviewResults(LocalDateTime.now());
+        StaffInterviewPlan plan = existingPlan(recruitment);
+        when(recruitmentRepository.findByIdForUpdate(RECRUITMENT_ID)).thenReturn(Optional.of(recruitment));
+        when(planRepository.findByRecruitmentId(RECRUITMENT_ID)).thenReturn(Optional.of(plan));
+
+        assertThatThrownBy(() -> service.save(RECRUITMENT_ID, List.of(SECOND_DATE),
+                9, 22, 30, true, null, 2L))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
+        assertThatThrownBy(() -> service.delete(RECRUITMENT_ID))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
     }
 
     @Test

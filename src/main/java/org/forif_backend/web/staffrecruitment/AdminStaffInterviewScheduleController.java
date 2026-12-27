@@ -81,7 +81,7 @@ public class AdminStaffInterviewScheduleController {
     }
 
     @Operation(summary = "면접 일정 확정",
-            description = "배정하지 못한 지원자가 있어도 확정할 수 있습니다. 확정 뒤에도 시각을 옮길 수 있습니다.")
+            description = "배정하지 못한 지원자가 있어도 확정할 수 있습니다. 확정 뒤에는 취소 전까지 일정을 수정할 수 없습니다.")
     @PostMapping("/confirm")
     public ResponseEntity<ApiResponse<StaffInterviewScheduleResponse>> confirm(
             @AuthenticationPrincipal Long userId,
@@ -89,6 +89,18 @@ public class AdminStaffInterviewScheduleController {
     ) {
         staffAccountService.requirePresidentTeam(userId);
         return noStore(StaffInterviewScheduleResponse.from(staffInterviewScheduleService.confirm(recruitmentId)));
+    }
+
+    @Operation(summary = "면접 일정 확정 취소",
+            description = "면접 결과가 최종 확정되기 전에는 일정 확정을 취소하고 다시 조율할 수 있습니다.")
+    @DeleteMapping("/confirm")
+    public ResponseEntity<ApiResponse<StaffInterviewScheduleResponse>> cancelConfirmation(
+            @AuthenticationPrincipal Long userId,
+            @PathVariable Integer recruitmentId
+    ) {
+        staffAccountService.requirePresidentTeam(userId);
+        return noStore(StaffInterviewScheduleResponse.from(
+                staffInterviewScheduleService.cancelConfirmation(recruitmentId)));
     }
 
     private <T> ResponseEntity<ApiResponse<T>> noStore(T body) {
