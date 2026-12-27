@@ -138,7 +138,7 @@ public class StaffInterviewBoardService {
     @Transactional
     public StaffInterviewSheetDetail saveAnswer(Long userId, Integer recruitmentId, Integer applicationId,
                                                 Integer questionId, String answer) {
-        requireClosed(recruitmentId);
+        requireRecordEditable(recruitmentId);
         StaffApplication application = requireApplication(recruitmentId, applicationId);
         StaffInterviewQuestion question = staffInterviewQuestionRepository.findById(questionId)
                 .filter(candidate -> candidate.getRecruitment().getId().equals(recruitmentId))
@@ -164,7 +164,7 @@ public class StaffInterviewBoardService {
     @Transactional
     public StaffInterviewSheetDetail addExtraQuestion(Long userId, Integer recruitmentId, Integer applicationId,
                                                       String content) {
-        requireClosed(recruitmentId);
+        requireRecordEditable(recruitmentId);
         StaffApplication application = requireApplication(recruitmentId, applicationId);
         int nextOrder = staffInterviewRecordRepository.findExtraQuestionsByApplicationId(applicationId).stream()
                 .mapToInt(StaffInterviewExtraQuestion::getDisplayOrder)
@@ -180,7 +180,7 @@ public class StaffInterviewBoardService {
     @Transactional
     public StaffInterviewSheetDetail updateExtraQuestion(Long userId, Integer recruitmentId, Integer applicationId,
                                                          Integer extraQuestionId, String content, String answer) {
-        requireClosed(recruitmentId);
+        requireRecordEditable(recruitmentId);
         StaffApplication application = requireApplication(recruitmentId, applicationId);
         StaffInterviewExtraQuestion extra = requireExtra(applicationId, extraQuestionId);
         if (content != null) {
@@ -198,7 +198,7 @@ public class StaffInterviewBoardService {
     @Transactional
     public StaffInterviewSheetDetail deleteExtraQuestion(Long userId, Integer recruitmentId, Integer applicationId,
                                                          Integer extraQuestionId) {
-        requireClosed(recruitmentId);
+        requireRecordEditable(recruitmentId);
         StaffApplication application = requireApplication(recruitmentId, applicationId);
         StaffInterviewExtraQuestion extra = requireExtra(applicationId, extraQuestionId);
         requireExtraEditable(userId, extra);
@@ -349,9 +349,13 @@ public class StaffInterviewBoardService {
                 .orElseThrow(() -> new ForifException(ErrorCode.STAFF_RECRUITMENT_NOT_FOUND));
     }
 
-    private void requireClosed(Integer recruitmentId) {
-        if (requireRecruitment(recruitmentId).getStatus() != StaffRecruitmentStatus.CLOSED) {
+    private void requireRecordEditable(Integer recruitmentId) {
+        StaffRecruitment recruitment = requireRecruitmentForUpdate(recruitmentId);
+        if (recruitment.getStatus() != StaffRecruitmentStatus.CLOSED) {
             throw new ForifException(ErrorCode.STAFF_RECRUITMENT_INVALID_STATUS);
+        }
+        if (recruitment.getInterviewResultsFinalizedAt() != null) {
+            throw new ForifException(ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
         }
     }
 

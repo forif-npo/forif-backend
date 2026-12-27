@@ -29,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -142,6 +143,26 @@ class StaffInterviewBoardServiceTest {
                 PRESIDENT_ID, RECRUITMENT_ID, APPLICATION_ID, StaffInterviewStatus.FAILED, null))
                 .isInstanceOf(ForifException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
+    }
+
+    @Test
+    void 결과_확정_후에는_답변과_기타_질문을_변경할_수_없다() {
+        recruitment.finalizeInterviewResults(LocalDateTime.now());
+
+        assertThatThrownBy(() -> staffInterviewBoardService.saveAnswer(
+                PRESIDENT_ID, RECRUITMENT_ID, APPLICATION_ID, 1, "답변"))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
+        assertThatThrownBy(() -> staffInterviewBoardService.addExtraQuestion(
+                PRESIDENT_ID, RECRUITMENT_ID, APPLICATION_ID, "기타 질문"))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
+        assertThatThrownBy(() -> staffInterviewBoardService.updateExtraQuestion(
+                PRESIDENT_ID, RECRUITMENT_ID, APPLICATION_ID, 5, null, "답변"))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
+        assertThatThrownBy(() -> staffInterviewBoardService.deleteExtraQuestion(
+                PRESIDENT_ID, RECRUITMENT_ID, APPLICATION_ID, 5))
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.STAFF_INTERVIEW_RESULTS_FINALIZED);
+
+        verifyNoInteractions(staffInterviewRecordRepository);
     }
 
     @Test
