@@ -198,6 +198,53 @@ public class HackathonServiceTest extends DefaultMockitoTest {
     }
 
     @Test
+    @DisplayName("확정된 팀의 팀장만 대회 시작 후 팀 정보를 수정할 수 있다")
+    @Sql({"/sql/user-test-data.sql"})
+    @Sql(statements = {
+            "INSERT INTO tb_staff_account (user_id, password, name, role, affiliation, created_at, updated_at) VALUES (1, 'pw', '테스트1', 'ADMIN', '운영진', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+            "INSERT INTO tb_staff_account (user_id, password, name, role, affiliation, created_at, updated_at) VALUES (2, 'pw', '테스트2', 'ADMIN', '운영진', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+    })
+    void updateConfirmedTeamDetailsAfterStart() {
+        Long hackathonId = createDefaultHackathon();
+        registerParticipant(hackathonId, 1L);
+        registerParticipant(hackathonId, 2L);
+        AdminTeamResponse team = hackathonService.createManagedTeam(hackathonId,
+                new CreateManagedTeamRequest("스터디", CompetitionType.HACKATHON, List.of(1L, 2L), 1L));
+        hackathonService.updateTeamConfirmation(hackathonId, team.hackathonTeamId(), true);
+
+        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Seoul"));
+        hackathonRepository.findEventById(hackathonId).orElseThrow()
+                .update(null, null, null, null, null, now.minusMinutes(1), now.plusHours(1));
+        TeamResponse updated = hackathonService.updateTeamDetails(hackathonId, team.hackathonTeamId(), 1L,
+                new UpdateTeamDetailsRequest("새 팀명", "새 주제", "새 소개"));
+        assertThat(updated.name()).isEqualTo("새 팀명");
+        assertThat(updated.topic()).isEqualTo("새 주제");
+        assertThat(updated.description()).isEqualTo("새 소개");
+        assertThat(updated.status().name()).isEqualTo("CONFIRMED");
+        assertThatThrownBy(() -> hackathonService.updateTeamDetails(hackathonId, team.hackathonTeamId(), 2L,
+                new UpdateTeamDetailsRequest("다른 팀명", "주제", null)))
+                .hasMessage(ErrorCode.HACKATHON_TEAM_LEADER_REQUIRED.getMessage());
+    }
+
+    @Test
+    @DisplayName("대회 시작 전에는 팀 정보 수정이 불가능하다")
+    @Sql({"/sql/user-test-data.sql"})
+    @Sql(statements = {
+            "INSERT INTO tb_staff_account (user_id, password, name, role, affiliation, created_at, updated_at) VALUES (1, 'pw', '테스트1', 'ADMIN', '운영진', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+    })
+    void updateTeamDetailsBeforeStartFails() {
+        Long hackathonId = createDefaultHackathon();
+        registerParticipant(hackathonId, 1L);
+        AdminTeamResponse team = hackathonService.createManagedTeam(hackathonId,
+                new CreateManagedTeamRequest("스터디", CompetitionType.HACKATHON, List.of(1L), 1L));
+        hackathonService.updateTeamConfirmation(hackathonId, team.hackathonTeamId(), true);
+
+        assertThatThrownBy(() -> hackathonService.updateTeamDetails(hackathonId, team.hackathonTeamId(), 1L,
+                new UpdateTeamDetailsRequest("팀명", "주제", "소개")))
+                .hasMessage(ErrorCode.HACKATHON_INVALID_STATUS.getMessage());
+    }
+
+    @Test
     @DisplayName("팀원 이동 후 비게 된 기존 팀은 해산되고 남은 팀장은 유지된다")
     @Sql({"/sql/user-test-data.sql"})
     @Sql(statements = {
