@@ -63,7 +63,7 @@ public class StaffApplicationService {
     private final UserRepository userRepository;
     private final StudyUserRepository studyUserRepository;
     private final FilePort filePort;
-    private static final long MAX_ATTACHMENT_BYTES = 5L * 1024 * 1024;
+    private static final long MAX_ATTACHMENT_BYTES = 50L * 1024 * 1024;
     private static final String PRIVATE_FILE_DIRECTORY = "staff-applications";
 
     // ==================== 지원자 ====================
