@@ -93,6 +93,12 @@ public class HackathonTeam extends BaseTimeEntity {
         this.managementLabel = managementLabel;
     }
 
+    public void changeDetails(String name, String topic, String description) {
+        this.name = name;
+        this.topic = topic;
+        this.description = description;
+    }
+
     public void changeLeader(User leader) {
         this.leader = leader;
         this.status = TeamStatus.FORMING;
