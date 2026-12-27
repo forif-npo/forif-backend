@@ -154,6 +154,18 @@ public class HackathonController {
         return ResponseEntity.ok(ApiResponse.success(hackathonService.getMyTeam(hackathonId, userId)));
     }
 
+    @Operation(summary = "확정된 내 팀의 이름, 주제, 소개 수정")
+    @PatchMapping("/api/v1/hackathons/{hackathonId}/teams/{teamId}/details")
+    public ResponseEntity<ApiResponse<TeamResponse>> updateTeamDetails(
+            @PathVariable Long hackathonId,
+            @PathVariable Long teamId,
+            @AuthenticationPrincipal Long userId,
+            @Valid @RequestBody UpdateTeamDetailsRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+                hackathonService.updateTeamDetails(hackathonId, teamId, userId, request)));
+    }
+
     @Operation(summary = "운영진용 팀 편성 목록 조회")
     @GetMapping("/api/v1/admin/hackathons/{hackathonId}/management-teams")
     @PreAuthorize("hasRole('ADMIN')")

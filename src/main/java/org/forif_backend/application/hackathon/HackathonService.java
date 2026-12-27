@@ -382,6 +382,31 @@ public class HackathonService {
     }
 
     @Transactional
+    public TeamResponse updateTeamDetails(Long hackathonId, Long teamId, Long userId,
+                                          UpdateTeamDetailsRequest request) {
+        HackathonEvent event = getEvent(hackathonId);
+        LocalDateTime now = now();
+        if (event.getStatus() != HackathonStatus.IN_PROGRESS || now.isBefore(event.getStartsAt())
+                || !now.isBefore(event.getEndsAt())) {
+            throw new ForifException(ErrorCode.HACKATHON_INVALID_STATUS);
+        }
+        HackathonTeam team = getTeamForUpdateOrThrow(hackathonId, teamId);
+        if (team.getStatus() != TeamStatus.CONFIRMED) {
+            throw new ForifException(ErrorCode.HACKATHON_INVALID_STATUS);
+        }
+        assertRegisteredParticipant(hackathonId, userId);
+        assertTeamLeader(team, userId);
+        String name = request.name().trim();
+        if (!name.equals(team.getName()) && hackathonRepository.existsTeamName(hackathonId, name)) {
+            throw new ForifException(ErrorCode.HACKATHON_TEAM_NAME_ALREADY_EXISTS);
+        }
+        String description = request.description() == null ? null : request.description().trim();
+        team.changeDetails(name, request.topic().trim(),
+                description == null || description.isEmpty() ? null : description);
+        return toTeamResponse(team);
+    }
+
+    @Transactional
     public TeamResponse updateTeam(Long hackathonId, Long teamId, Long userId, UpdateTeamRequest request) {
         HackathonEvent event = getEvent(hackathonId);
         assertParticipantTeamActionsDisabled();
