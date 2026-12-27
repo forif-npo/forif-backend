@@ -229,7 +229,7 @@ class StaffApplicationServiceTest {
         givenStudyHistory();
         givenApplicantLoaded();
         MockMultipartFile file = new MockMultipartFile("file_41", "portfolio.pdf", "application/pdf",
-                new byte[5 * 1024 * 1024 + 1]);
+                new byte[50 * 1024 * 1024 + 1]);
 
         assertThatThrownBy(() -> staffApplicationService.submit(RECRUITMENT_ID, APPLICANT_ID,
                 command(firstChoiceOnly(), List.of(new AnswerCommand(MOTIVE_QUESTION, ""))),

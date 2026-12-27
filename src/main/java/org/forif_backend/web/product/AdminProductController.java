@@ -81,7 +81,7 @@ public class AdminProductController {
         return ResponseEntity.ok(ApiResponse.success(AdminProductResponse.from(info)));
     }
 
-    @Operation(summary = "썸네일 등록·교체", description = "서비스 대표 이미지를 등록하거나 교체합니다. 5MB 이하 이미지 파일만 허용됩니다.")
+    @Operation(summary = "썸네일 등록·교체", description = "서비스 대표 이미지를 등록하거나 교체합니다. 50MB 이하 이미지 파일만 허용됩니다.")
     @PostMapping(value = "/{productId}/thumbnail", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<ThumbnailResponse>> updateThumbnail(
             @Parameter(description = "서비스 ID") @PathVariable Integer productId,

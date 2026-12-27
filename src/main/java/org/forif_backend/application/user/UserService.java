@@ -48,7 +48,7 @@ public class UserService {
 
     private static final String FILE_CLEANUP_CONTEXT = "프로필 이미지";
     private static final String PROFILE_IMAGE_DIRECTORY = "users/profiles";
-    private static final long MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024;
+    private static final long MAX_PROFILE_IMAGE_SIZE = 50 * 1024 * 1024;
     private static final Set<String> PROFILE_IMAGE_CONTENT_TYPES = Set.of(
             MediaType.IMAGE_JPEG_VALUE,
             MediaType.IMAGE_PNG_VALUE,
