@@ -41,7 +41,7 @@ import java.util.Objects;
 public class HallOfFameService {
 
     private static final String IMAGE_DIRECTORY = "hall-of-fame/images";
-    private static final long MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
+    private static final long MAX_IMAGE_SIZE = 50 * 1024 * 1024; // 50MB
     private static final String FILE_CLEANUP_CONTEXT = "명예의 전당 이미지";
     private static final String HTTPS_PREFIX = "https://";
 

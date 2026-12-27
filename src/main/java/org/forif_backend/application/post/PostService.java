@@ -42,7 +42,7 @@ public class PostService {
 
     private static final String POST_TYPE_FAQ = "FAQ";
     private static final String POST_TYPE_ANNOUNCEMENT = "공지사항";
-    private static final long MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+    private static final long MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
     public CursorPageResponse<PostDto> getFAQs(Integer cursor, Integer page, int size, String search) {
         return getPostsByType(POST_TYPE_FAQ, search, cursor, page, size);
@@ -181,7 +181,7 @@ public class PostService {
             throw new ForifException(ErrorCode.INVALID_FILE_ATTACHMENT);
         }
 
-        // 파일 크기 검증 (5MB)
+        // 파일 크기 검증 (50MB)
         if (file.getSize() > MAX_FILE_SIZE) {
             throw new ForifException(ErrorCode.INVALID_FILE_ATTACHMENT);
         }
