@@ -5,8 +5,11 @@ import org.forif_backend.domain.hackathon.HackathonEvent;
 import org.forif_backend.domain.hackathon.HackathonRepository;
 import org.forif_backend.domain.hackathon.HackathonStatus;
 import org.forif_backend.domain.hackathon.CompetitionType;
+import org.forif_backend.domain.semester.ActiveSemester;
+import org.forif_backend.domain.semester.SemesterRepository;
 import org.forif_backend.mock.DefaultMockitoTest;
 import org.forif_backend.web.hackathon.dto.*;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +35,18 @@ public class HackathonServiceTest extends DefaultMockitoTest {
 
     @Autowired
     HackathonRepository hackathonRepository;
+
+    @Autowired
+    SemesterRepository semesterRepository;
+
+    /**
+     * 활동 학기 행이 없으면 SemesterService가 시스템 날짜로 학기를 계산하므로,
+     * 실행 시점과 무관하게 테스트 데이터와 같은 학기(2026-2)로 고정한다.
+     */
+    @BeforeEach
+    void setActiveSemester() {
+        semesterRepository.save(ActiveSemester.create(2026, 2, null));
+    }
 
     @Test
     @DisplayName("운영진(ADMIN) 계정 사용자는 해커톤에 참가 등록할 수 있고 중복 등록은 실패한다")
